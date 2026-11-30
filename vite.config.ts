@@ -194,6 +194,17 @@ export default defineConfig({
                         },
                     },
                     {
+                        // Census and registered voters change once a census or register.
+                        urlPattern: ({ url }) =>
+                            url.pathname === '/data/stats.json',
+                        handler: 'StaleWhileRevalidate',
+                        options: {
+                            cacheName: 'stats',
+                            expiration: { maxEntries: 2 },
+                            cacheableResponse: { statuses: [200] },
+                        },
+                    },
+                    {
                         urlPattern: /^https:\/\/tiles\.openfreemap\.org\//,
                         handler: 'NetworkOnly',
                     },

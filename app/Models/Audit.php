@@ -28,6 +28,8 @@ class Audit extends Model
         'party_alias' => PartyAlias::class,
         'office_holder' => OfficeHolder::class,
         'nomination' => Nomination::class,
+        'census_county' => CensusCounty::class,
+        'registered_voters' => RegisteredVoters::class,
     ];
 
     protected $guarded = ['id'];

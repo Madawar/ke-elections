@@ -9,11 +9,21 @@ could not be confirmed is marked `confidence` medium or low with a note.
 | `parties.csv` | Every party that won a seat in 2022 or since, with 2022 coalition, renames and ORPP colour text | ORPP register of fully registered parties (October 2026), ORPP coalition notices, Kenya Gazette |
 | `holders/national_assembly.csv` | 290 MPs, 47 Woman Reps and 12 nominated MPs, elected 2022, with every by-election and change since | IEBC gazette notices 9950/9951, 10533–10535, 10537, 10710, 10083 and by-election declarations; cross-checked against parliament.go.ke member lists (Oct 2022 and 12 Aug 2026) |
 | `holders/mca.csv` | 1,450 MCAs elected 2022 (including the 29 Aug and 8 Dec 2022 postponed polls) and 23 ward by-elections since | IEBC gazette notices in `raw_mca/` (GN 9956 with corrigenda 10534 and 10711, 10535, 15569, 143, 15732, 17611 with corrigenda 17612 and 17614, 3105, 7394); printed code errors fixed by ward name within the constituency and noted per row |
+| `stats/census_2019_county.csv` | KNBS 2019 census per county: population by sex, households, average household size, land area, density (census night 24/25 Aug 2019) | KNBS, 2019 Kenya Population and Housing Census Volume I (Nov 2019), Tables 2.2, 2.3 and 2.4; PDF in `raw_stats/` |
+| `stats/registered_voters_2022_ward.csv` | IEBC register of voters for the 2022 general election, per ward (22,102,532 voters in 1,450 wards) | IEBC, registered voters per county assembly ward, constituency and county (PDFs produced 23 Jun 2022, in `raw_stats/`) |
 | `holders/county_seats.csv` | 47 governors, 47 senators and 20 nominated senators, with changes since | IEBC gazette notices 9949, 9955, 10535, 10537; parliament.go.ke Senate list; Council of Governors (cog.go.ke) |
 
 Holder names are given-name first, in the gazette's spelling; where Parliament spells a name
 differently the row's `notes` say so. Parties are recorded as the party a person was elected or
 nominated on, not later alignment.
+
+The two `stats/` files are made from the PDFs in `raw_stats/` by
+`node scripts/data/extract-stats.mjs`, which checks them as it goes: county names against the
+gazette list by code, sexes against totals, density against population and area, and every ward
+against IEBC's own constituency, county and national totals (all match exactly). The register's
+`as_of` is the date IEBC produced the PDFs (their metadata), since the documents carry no date.
+The national register of 22,120,458 also has 10,443 diaspora and 7,483 prison voters, who are in
+no ward; their PDFs are in `raw_stats/` for reference but are not imported.
 
 Known gaps:
 - MCA by-elections between January 2023 and October 2025 may be missing: the IEBC gazette list shows none in that period.

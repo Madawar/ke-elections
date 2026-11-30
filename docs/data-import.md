@@ -16,6 +16,8 @@ php artisan data:import parties     data/sources/parties.csv
 php artisan data:import holders     data/sources/holders_2022.csv --dry-run
 php artisan data:import holders     data/sources/holders_2022.csv
 php artisan data:import nominations data/sources/nominations_2027.csv
+php artisan data:import census      data/sources/stats/census_2019_county.csv
+php artisan data:import voters      data/sources/stats/registered_voters_2022_ward.csv
 ```
 
 Import the parties first, because holders and nominations look their parties up.
@@ -92,6 +94,43 @@ election_year,seat,unit_level,unit_code,unit_name_in_source,candidate_name,party
 
 `status` is one of `nominated`, `withdrawn`, `disqualified`, `elected` or `lost`. The seat
 and unit rules are the same as for holders.
+
+### census (KNBS census, per county)
+
+```
+county_code,county_name,population,male,female,intersex,household_population,households,average_household_size,land_area_sq_km,density_per_sq_km,census_date,source_url,source_ref
+```
+
+One file is one census and must hold all 47 counties, each once. Numbers are plain digits
+(`1208333`, not `1,208,333`); the household size and land area take one decimal place. The
+import checks that male + female + intersex is the population, that the household population
+is not larger than the population, and that the density is population / land area, give or
+take KNBS's rounding to a whole number. `county_name` is only compared with the gazette name
+(a warning when it looks different); the code is what joins. `source_ref` names the
+publication and its tables. The natural key is `county_code` + `census_date`.
+
+`household_population` and `households` come from KNBS's household table, which leaves out the
+special population (travellers, people in institutions, hotels and lodges), so the household
+population is smaller than the population. Both are as KNBS printed them.
+
+The census is county-level only. KNBS publishes no table for wards or constituencies, and
+figures are never worked out from sub-counties.
+
+### voters (IEBC register of voters, per ward)
+
+```
+ward_code,ward_name,registered_voters,as_of,source_url,source_ref
+```
+
+One file is one register (`as_of`) and must hold all 1,450 wards, each once, because the
+constituency, county and Kenya figures are sums of the wards and are never stored. The natural
+key is `ward_code` + `as_of`. Voters registered abroad (diaspora) and in prisons are in no ward,
+so they are not in the file and not in the Kenya sum.
+
+The files in `data/sources/stats/` are made from the PDFs in `data/sources/raw_stats/` by
+`node scripts/data/extract-stats.mjs` (needs `pdftotext`). It checks every row against the
+reference ward list, and that the wards add up exactly to IEBC's own per-constituency,
+per-county and printed totals, and writes nothing when a check fails.
 
 ## Validation rules (errors)
 
@@ -170,6 +209,26 @@ max-age=300` with an ETag). It sends no cookies. It returns:
 - `totals`: has an entry for every seat type.
 - National Assembly = `mp` + `woman_rep` + `nominated_mp`. Senate = `senator` +
   `nominated_senator`. The Speakers are not counted.
+
+`GET /data/stats.json` is public and cacheable in the same way. It returns the latest census
+and the latest register, or `null` for one that has not been imported:
+
+```json
+{
+  "census": {"census_date": "2019-08-24", "source_url": "...", "source_ref": "...",
+             "counties": {"47": {"population": 0, "male": 0, "female": 0, "intersex": 0,
+                                 "households": 0, "household_population": 0,
+                                 "average_household_size": 2.9, "land_area_sq_km": 703.9,
+                                 "density_per_sq_km": 0}},
+             "kenya": {"population": 0, "households": 0}},
+  "voters": {"as_of": "2022-06-23", "source_url": "...", "source_ref": "...",
+             "wards": {"1": 0}, "constituencies": {"1": 0}, "counties": {"1": 0}, "kenya": 0}
+}
+```
+
+Keys are IEBC codes. The census `kenya` figures are county sums, which match KNBS's Kenya rows
+exactly; land area is not summed, because the rounded county areas add up to 0.2 sq km more
+than KNBS's Kenya figure.
 
 ## 2027: nominations, then winners
 

@@ -21,6 +21,8 @@ class DatabaseSeeder extends Seeder
             ['holders', 'data/sources/holders/national_assembly.csv'],
             ['holders', 'data/sources/holders/county_seats.csv'],
             ['holders', 'data/sources/holders/mca.csv'],
+            ['census', 'data/sources/stats/census_2019_county.csv'],
+            ['voters', 'data/sources/stats/registered_voters_2022_ward.csv'],
         ];
         foreach ($files as [$kind, $file]) {
             if (! is_file(base_path($file))) {
