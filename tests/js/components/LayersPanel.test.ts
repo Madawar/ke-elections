@@ -104,3 +104,29 @@ describe('LayersPanel: "Show MPs as outlines"', () => {
         expect(w.emitted('update:mpOutlines')).toEqual([[true]]);
     });
 });
+
+describe('LayersPanel figures', () => {
+    it('switches a figure view on and off', async () => {
+        const w = mountPanel({ statsAvailable: ['population', 'voters'] });
+        await w.find('[data-stat="voters"]').setValue(true);
+        expect(w.emitted('update:colour')).toEqual([['voters']]);
+
+        const on = mountPanel({
+            colour: 'population',
+            statsAvailable: ['population', 'voters'],
+        });
+        await on.find('[data-stat="population"]').setValue(false);
+        expect(on.emitted('update:colour')).toEqual([['none']]);
+    });
+
+    it('disables the census inside a constituency, and says why', () => {
+        const w = mountPanel({ statsAvailable: ['voters'] });
+        expect(
+            w.find('[data-stat="population"]').attributes('disabled'),
+        ).toBeDefined();
+        expect(w.text()).toContain('The census is by county');
+        expect(
+            w.find('[data-stat="voters"]').attributes('disabled'),
+        ).toBeUndefined();
+    });
+});

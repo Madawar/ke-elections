@@ -1,6 +1,12 @@
 // The map legend as data: the rows, what each row stands for, which parties are highlighted and
 // how the heading and chip describe that. The page only wires this to the legend and the map.
-import { COUNTY_SEATS, type SeatKey, type SeatMode } from './map/colouring';
+import {
+    COUNTY_SEATS,
+    type ColourKey,
+    type SeatKey,
+    type SeatMode,
+    isSeatMode,
+} from './map/colouring';
 import { OTHER, PROVINCE_TINTS } from './map/theme';
 import { sourceLine } from './export/format';
 import {
@@ -175,14 +181,13 @@ export function toggleParty(
 /** A different seat keeps the highlighted parties that hold it nationally and drops the rest. */
 export function pruneParties(
     seats: SeatsData,
-    seat: SeatMode | 'none' | 'province',
+    seat: ColourKey,
     only: readonly string[],
 ): string[] {
     if (!only.length) return [...only];
-    const present =
-        seat === 'none' || seat === 'province'
-            ? new Set<string>()
-            : new Set(seatLegend(seats, seat).map((r) => r.abbrev));
+    const present = !isSeatMode(seat)
+        ? new Set<string>()
+        : new Set(seatLegend(seats, seat).map((r) => r.abbrev));
     return only.filter((a) => present.has(a));
 }
 

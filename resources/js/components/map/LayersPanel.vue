@@ -3,6 +3,7 @@
 // on the map (SeatChips), which share this panel's colour state.
 import type { ColourKey } from '@/lib/map/colouring';
 import type { MapOverlay } from '@/lib/map/overlays';
+import { STAT_LABEL, type StatKey } from '@/lib/stats';
 
 withDefaults(
     defineProps<{
@@ -10,9 +11,22 @@ withDefaults(
         swatchFor: (o: MapOverlay) => string | undefined;
         /** The tint colours counties, so it means nothing inside a constituency or a ward. */
         provinceAvailable?: boolean;
+        /** The figure views that can be chosen here (loaded, and meaningful at this focus). */
+        statsAvailable?: StatKey[];
     }>(),
-    { provinceAvailable: true },
+    { provinceAvailable: true, statsAvailable: () => [] },
 );
+/** What each figure view colours, under its name. */
+const STAT_NOTE: Record<StatKey, { on: string; off: string }> = {
+    population: {
+        on: 'Each county by its people, 2019 census (KNBS)',
+        off: 'The census is by county: available for Kenya and counties',
+    },
+    voters: {
+        on: 'Counties, or the units inside the one you picked, by registered voters, 2022 (IEBC)',
+        off: 'Not loaded yet',
+    },
+};
 // Only the former-province tint is switched here; every seat colouring is a chip on the map.
 const colour = defineModel<ColourKey>('colour', { required: true });
 const enabled = defineModel<string[]>('enabled', { required: true });
@@ -101,6 +115,43 @@ const toggle = (list: string[], v: string) =>
                         v-if="o.description"
                         class="block text-[12px] text-muted-ink"
                         >{{ o.description }}</span
+                    ></span
+                >
+            </label>
+        </fieldset>
+
+        <fieldset>
+            <legend class="mb-2 text-[15px] font-semibold">
+                Colour by numbers
+            </legend>
+            <label
+                v-for="k in ['population', 'voters'] as const"
+                :key="k"
+                class="flex min-h-11 items-center gap-3"
+                :class="statsAvailable.includes(k) ? 'cursor-pointer' : ''"
+            >
+                <input
+                    type="checkbox"
+                    class="size-5 accent-current"
+                    :class="statsAvailable.includes(k) ? '' : 'opacity-60'"
+                    :data-stat="k"
+                    :disabled="!statsAvailable.includes(k)"
+                    :aria-describedby="`stat-note-${k}`"
+                    :checked="colour === k"
+                    @change="colour = colour === k ? 'none' : k"
+                />
+                <span class="text-[14px]"
+                    ><span
+                        :class="statsAvailable.includes(k) ? '' : 'opacity-60'"
+                        >{{ STAT_LABEL[k] }}</span
+                    ><span
+                        :id="`stat-note-${k}`"
+                        class="block text-[12px] text-muted-ink"
+                        >{{
+                            statsAvailable.includes(k)
+                                ? STAT_NOTE[k].on
+                                : STAT_NOTE[k].off
+                        }}</span
                     ></span
                 >
             </label>

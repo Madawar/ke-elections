@@ -99,13 +99,26 @@ a feature finishes.
        then tap again to go deeper."
      - Tests: unit-test `tapTarget(focus, featuresUnderPoint)` for each case.
 4. **Pocketbook data.**
-   - KNBS 2019 census at county level (population, households, area, density). Ward and
-     constituency figures only from an official KNBS table, never derived from sub-counties.
-   - IEBC 2022 registered voters per ward, which roll up exactly.
-   - Unit areas.
-   - The IEBC 2027 calendar.
-   - New "Population" and "Registered voters" colour views.
-   - Pocketbook cards per level.
+   - **Done on `claude/busy-clarke-ub28pe` (2026-11-30), waiting for the owner's review:**
+     - KNBS 2019 census per county (population by sex, households, average household size,
+       land area, density) from Volume I Tables 2.2–2.4, and IEBC 2022 registered voters per
+       ward, which add up exactly to IEBC's constituency, county and national totals.
+       Source PDFs are in `data/sources/raw_stats/`; `scripts/data/extract-stats.mjs` makes and
+       checks the CSVs; `data:import census` and `data:import voters`; `GET /data/stats.json`.
+     - "Population" (by county) and "Registered voters" (counties for Kenya, then the units
+       inside the focus) colour views, under "Colour by numbers" in the map settings, with a
+       stepped key, its source and date, and the figure in the hover tooltip.
+     - "<unit> in numbers" in the unit panel: voters for every unit, the census for counties.
+   - **Open questions for the owner:**
+     - Steps are national fifths for the level, so every Nairobi constituency (all over
+       113,000 voters) is in the top step. Scale within the focused county instead?
+     - Census ward and constituency figures: KNBS publishes none (Volume II is by sub-county,
+       division, location and sub-location), so the census stays county-level.
+     - The register's "as of" is 23 June 2022, the date IEBC produced the PDFs (metadata).
+   - **Left:**
+     - Unit areas for constituencies and wards (no official table found yet).
+     - The IEBC 2027 calendar.
+     - Pocketbook cards per level.
    - The **by-election model and data fixes** (below).
    - **Past results, pending the owner's yes:**
      - 2022 presidential totals per constituency from Form 34B, reconciled to Form 34C.

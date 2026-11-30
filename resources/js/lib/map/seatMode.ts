@@ -8,6 +8,7 @@ import {
     seatModeLevel,
 } from './colouring';
 import type { MapLevel } from './levels';
+import { isStatKey } from '../stats';
 
 const DEPTH: Record<MapLevel, number> = { county: 0, constituency: 1, ward: 2 };
 /** Nothing focused counts as the county level: all of Kenya shows the same modes. */
@@ -21,10 +22,15 @@ export const rememberLevel = bucket;
 
 const isSeat = (mode: ColourKey): mode is SeatMode => isSeatMode(mode);
 
-/** The mode shows at this focus level: its seats are held at that level or finer. */
+/**
+ * The mode shows at this focus level: its seats are held at that level or finer. Registered voters
+ * show at every level (inside a unit, by the units one level down); the census is county-level, so
+ * it shows like a Governor.
+ */
 function isValid(level: FocusLevel, mode: ColourKey): boolean {
     const depth = DEPTH[bucket(level)];
     if (isSeat(mode)) return DEPTH[seatModeLevel(mode)] >= depth;
+    if (mode === 'voters') return true;
     return mode === 'none' || depth === 0;
 }
 
@@ -37,6 +43,8 @@ const ALL: ColourKey[] = [
     'mp',
     'mca',
     'county_seats',
+    'population',
+    'voters',
 ];
 
 /** Every mode that makes sense with this focus. */
@@ -66,7 +74,10 @@ export function modeForFocus(
     const own = remembered[bucket(level)];
     if (own && isValid(level, own)) return own;
     if (isValid(level, current)) return current;
-    return current === 'province' ? 'none' : FALLBACK[bucket(level)];
+    if (current === 'province') return 'none';
+    // Inside a constituency the census has nothing to show; its voters do.
+    if (isStatKey(current)) return 'voters';
+    return FALLBACK[bucket(level)];
 }
 
 /**

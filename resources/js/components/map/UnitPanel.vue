@@ -19,6 +19,8 @@ import {
 } from '@/lib/leaders';
 import { unitPath } from '@/lib/map/urls';
 import type { SeatsData } from '@/lib/seats';
+import type { StatsData } from '@/lib/stats';
+import UnitFigures from './UnitFigures.vue';
 import { SEAT_COLOURS } from '@/lib/map/theme';
 import type { Unit, UnitIndex } from '@/lib/units';
 
@@ -26,6 +28,8 @@ const props = defineProps<{
     unit: Unit;
     index: UnitIndex;
     seats: SeatsData;
+    /** Census and registered voters; the panel shows the unit's figures when they are loaded. */
+    stats?: StatsData;
     towns: string[];
     /** Seat key of a person picked in search; that row gets a highlight and scrolls into view. */
     highlightSeat?: string;
@@ -431,6 +435,8 @@ const sourceHost = (url: string) => {
                 {{ copied }}
             </p>
         </div>
+
+        <UnitFigures v-if="stats" :unit="unit" :stats="stats" />
 
         <section v-if="towns.length">
             <h3 class="mb-1 text-[15px] font-semibold">Towns</h3>

@@ -1,5 +1,6 @@
 import type { ExpressionSpecification } from 'maplibre-gl';
 import type { MapLevel } from './levels';
+import type { StatKey } from '../stats';
 import { PROVINCE_TINTS } from './theme';
 
 export type SeatKey = 'governor' | 'senator' | 'woman_rep' | 'mp' | 'mca';
@@ -8,10 +9,15 @@ export const COUNTY_SEATS = 'county_seats';
 /** The county-wide seats, in the order their stripes are always drawn. */
 export const COUNTY_SEAT_KEYS = ['governor', 'senator', 'woman_rep'] as const;
 /**
- * What the map is coloured by: nothing, the former provinces, the party holding a seat, or the
- * parties holding each county's three seats ("County seats").
+ * What the map is coloured by: nothing, the former provinces, the party holding a seat, the
+ * parties holding each county's three seats ("County seats"), or a figure (population, voters).
  */
-export type ColourKey = 'none' | 'province' | SeatKey | typeof COUNTY_SEATS;
+export type ColourKey =
+    | 'none'
+    | 'province'
+    | SeatKey
+    | typeof COUNTY_SEATS
+    | StatKey;
 /** A colouring that shows who holds seats: one seat, or the three county seats together. */
 export type SeatMode = SeatKey | typeof COUNTY_SEATS;
 /** The level a seat mode is held at (the three county seats: the county). */
@@ -31,7 +37,9 @@ export type ColourMode =
     | { kind: 'none' }
     | { kind: 'province' }
     | { kind: 'seat'; seat: SeatKey }
-    | { kind: typeof COUNTY_SEATS };
+    | { kind: typeof COUNTY_SEATS }
+    /** A figure, coloured in steps at one level (which follows the focus for voters). */
+    | { kind: 'stat'; stat: StatKey; level: MapLevel };
 
 /** What the fills show. For a seat, `colours` maps unit code (at the seat's level) to a colour. */
 export interface Colouring {
@@ -69,6 +77,7 @@ export const NO_COLOURING: Colouring = {
 /** The level whose fills are shown at every zoom (seat colouring), or null for zoom-banded fills. */
 export function pinnedLevel(mode: ColourMode): MapLevel | null {
     if (mode.kind === COUNTY_SEATS) return 'county';
+    if (mode.kind === 'stat') return mode.level;
     return mode.kind === 'seat' ? SEAT_LEVEL[mode.seat] : null;
 }
 
@@ -159,13 +168,15 @@ export function fillColor(
     const { mode } = colouring;
     if (mode.kind === 'province')
         return provinceColour(level, provinceOfCounty);
-    if (mode.kind === 'seat' && SEAT_LEVEL[mode.seat] === level)
+    if (mode.kind !== 'seat' && mode.kind !== 'stat') return neutral;
+    const pinned = pinnedLevel(mode) as MapLevel;
+    if (pinned === level)
         return codeColour(colouring.colours, colouring.fallback);
-    if (mode.kind === 'seat' && byAncestor && isFinerThanSeat(level, mode))
+    if (byAncestor && isFinerThanSeat(level, mode))
         return codeColour(
             colouring.colours,
             colouring.fallback,
-            `${SEAT_LEVEL[mode.seat]}_code`,
+            `${pinned}_code`,
         );
     return neutral;
 }

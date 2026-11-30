@@ -114,6 +114,19 @@ import {
     toggleParty as toggledParties,
 } from '@/lib/legend';
 import { type Unit, UnitIndex } from '@/lib/units';
+import {
+    type StatKey,
+    type StatsData,
+    EMPTY_STATS,
+    buildStatLegend,
+    STAT_LABEL,
+    fmt,
+    isStatKey,
+    loadStats,
+    statAvailable,
+    statColouring,
+    statValues,
+} from '@/lib/stats';
 
 type ServerUnit = {
     level: MapLevel;
@@ -143,6 +156,8 @@ const towns = shallowRef<
     }[]
 >([]);
 const loadError = ref<string | null>(null);
+// Census and registered voters (/data/stats.json): loaded beside the map, never holding it up.
+const stats = shallowRef<StatsData>(EMPTY_STATS);
 
 const provinceOfCounty = computed(
     () =>
@@ -193,6 +208,11 @@ onMounted(async () => {
         focusHistory = createFocusHistory(historyPort, restoreFocus);
         // ... and opens that party's profile (one the data does not have shows the map).
         if (props.party) showParty(props.party.abbrev, linked);
+        loadStats()
+            .then((s) => {
+                if (!disposed) stats.value = s;
+            })
+            .catch((e) => console.error(e));
         fetch(fileUrl(m, 'towns.geojson'))
             .then((r) => r.json())
             .then(
@@ -250,7 +270,7 @@ const overlays = ref<MapOverlay[]>(OVERLAYS);
 const seatCount = (seat: SeatKey) =>
     Object.values(seats.value.totals[seat] ?? {}).reduce((a, b) => a + b, 0);
 // The chips for seats with no approved data yet cannot be chosen (all stay open until it loads).
-type ChipKey = Exclude<ColourKey, 'province'>;
+type ChipKey = Exclude<ColourKey, 'province' | StatKey>;
 const unavailableSeats = computed<ChipKey[]>(() => {
     if (loadedSeats.value === EMPTY_SEATS) return [];
     const off: ChipKey[] = (Object.keys(SEAT_LABEL) as SeatKey[]).filter(
@@ -300,6 +320,17 @@ const colouring = computed<Colouring>(() => {
     if (k === 'province')
         return { ...NO_COLOURING, mode: { kind: 'province' } };
     const t = THEMES[theme.value];
+    if (isStatKey(k)) {
+        const c = statColouring(stats.value, k, focusOf(selection.value)?.level ?? null, {
+            name: theme.value,
+            noData: t.noData,
+        });
+        return {
+            mode: { kind: 'stat', stat: k, level: c.level },
+            colours: c.colours,
+            fallback: t.noData,
+        };
+    }
     const tokens = {
         noData: t.noData,
         faded: t.faded,
@@ -323,6 +354,14 @@ const colouring = computed<Colouring>(() => {
               }
             : {}),
     };
+});
+
+/** The figure views that can be chosen: their data is in, and they mean something at this focus. */
+const statsHere = computed<StatKey[]>(() => {
+    const fits = validSeatModes(focusOf(selection.value)?.level ?? null);
+    return (['population', 'voters'] as const).filter(
+        (k) => statAvailable(stats.value, k) && fits.includes(k),
+    );
 });
 
 // ---- MP outlines over the MCA wards ----------------------------------------------------------
@@ -401,6 +440,19 @@ const legend = computed(() => {
         return buildProvinceLegend(
             (index.value?.all() ?? []).filter((u) => u.l === 'province'),
         );
+    if (isStatKey(k)) {
+        if (!statAvailable(stats.value, k)) return null;
+        const focus = focusOf(selection.value);
+        const unit = focus && index.value?.get(focus.level, focus.code);
+        return buildStatLegend(
+            stats.value,
+            statColouring(stats.value, k, focus?.level ?? null, {
+                name: theme.value,
+                noData: THEMES[theme.value].noData,
+            }),
+            unit ? unit.n : null,
+        );
+    }
     // While a unit is focused the counts cover only the seats inside it (or the one seat above it).
     const scope = index.value
         ? legendScope(index.value, k, focusOf(selection.value))
@@ -1048,9 +1100,18 @@ function onHover(p: Picked | null, point: { x: number; y: number }) {
         u?.l === 'ward' && colourKey.value === 'mca'
             ? colouring.value.names?.get(u.c)
             : undefined;
+    // In a figure view the unit coloured shows its number.
+    const k = colourKey.value;
+    const value =
+        u && u.l !== 'province' && isStatKey(k) && colouring.value.mode.kind === 'stat' &&
+        colouring.value.mode.level === u.l
+            ? statValues(stats.value, k, u.l).get(u.c)
+            : undefined;
+    const figure =
+        value === undefined ? '' : `. ${STAT_LABEL[k as StatKey]}: ${fmt(value)}`;
     tip.value = u
         ? {
-              text: `${u.n} ${LEVEL_NAME[u.l]}${mca ? `. MCA: ${mca}` : ''}`,
+              text: `${u.n} ${LEVEL_NAME[u.l]}${mca ? `. MCA: ${mca}` : ''}${figure}`,
               x: point.x,
               y: point.y,
           }
@@ -1140,7 +1201,7 @@ function topCountiesOf(seat: ColourKey, only: readonly string[]) {
 }
 function shareView() {
     const k = colourKey.value;
-    if (!index.value || k === 'none' || k === 'province') return;
+    if (!index.value || k === 'none' || k === 'province' || isStatKey(k)) return;
     const focus = focusOf(selection.value);
     if (k === COUNTY_SEATS) {
         if (focus) return shareLeaders();
@@ -1470,6 +1531,7 @@ const showView = (v: typeof view.value) => {
                         'province',
                     )
                 "
+                :stats-available="statsHere"
                 @update:colour="chooseMode"
                 v-model:mp-outlines="mpOutlines"
                 v-model:enabled="enabledOverlays"
@@ -1500,6 +1562,7 @@ const showView = (v: typeof view.value) => {
                     :unit="panelUnit"
                     :index="index"
                     :seats="seats"
+                    :stats="stats"
                     :towns="townsIn"
                     :highlight-seat="highlightSeat"
                     v-model:show-surroundings="showSurroundings"
