@@ -9,9 +9,9 @@ defineEmits<{ showTips: [] }>();
 <template>
     <div class="space-y-3 text-[14px] text-ink">
         <section aria-labelledby="how-to-use">
-            <h2 id="how-to-use" class="text-[16px] font-semibold">
-                How to use this map
-            </h2>
+            <h3 id="how-to-use" class="text-[16px] font-semibold">
+                How to use the map
+            </h3>
             <ol class="mt-2 space-y-2">
                 <li
                     v-for="step in TOUR_STEPS"
@@ -42,6 +42,11 @@ defineEmits<{ showTips: [] }>();
             Office holders come from IEBC gazette notices of the 2022 results,
             checked against parliament.go.ke and the Council of Governors, with
             by-elections and changes since. Each seat links to its source.
+        </p>
+        <p>
+            Registered voters are IEBC's register, ward by ward, with the one
+            before it for comparison. Population is the 2019 census by KNBS,
+            which is published by county.
         </p>
         <p>
             Party colours only tell parties apart on the map. They are not the

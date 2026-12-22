@@ -556,22 +556,12 @@ describe('useMap focus', () => {
         expect(out.outside).not.toHaveBeenCalled();
     });
 
-    it('zooms around the middle of the visible map while focused, and around the cursor otherwise', () => {
+    it('lets wheel and pinch follow the pointer or the fingers, focused or not', () => {
         out.api!.setFocus({ level: 'county', code: 47 });
-        expect(map().scrollZoom.enable).toHaveBeenLastCalledWith({
-            around: 'center',
-        });
-        expect(map().touchZoomRotate.enable).toHaveBeenLastCalledWith({
-            around: 'center',
-        });
         out.api!.setFocus(null);
-        expect(map().scrollZoom.enable).toHaveBeenLastCalledWith(undefined);
-        expect(map().touchZoomRotate.enable).toHaveBeenLastCalledWith(
-            undefined,
-        );
-        // MapLibre ignores enable() on a handler that is already on, so each is switched off first.
-        expect(map().scrollZoom.disable).toHaveBeenCalled();
-        expect(map().touchZoomRotate.disable).toHaveBeenCalled();
+        // MapLibre zooms around the pointer or the fingers unless told otherwise.
+        expect(map().scrollZoom.enable).not.toHaveBeenCalled();
+        expect(map().touchZoomRotate.enable).not.toHaveBeenCalled();
     });
 
     describe('zooming out by hand', () => {
@@ -606,9 +596,25 @@ describe('useMap focus', () => {
             expect(out.zoomOut).toHaveBeenCalledWith(null);
         });
 
-        it('does nothing while the unit is still in view', () => {
+        it('keeps the focus while the unit is still in view, and puts it back in the middle', () => {
             out.api!.setFocus({ level: 'ward', code: 1448 });
+            map().easeTo.mockClear();
             userZoom(13);
+            expect(out.zoomOut).not.toHaveBeenCalled();
+            const [w, s, e, n] = index.get('ward', 1448)!.b;
+            expect(map().easeTo).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    center: [(w + e) / 2, (s + n) / 2],
+                    zoom: 13,
+                }),
+            );
+        });
+
+        it('leaves a closer look where the person pointed it', () => {
+            out.api!.setFocus({ level: 'ward', code: 1448 });
+            map().easeTo.mockClear();
+            userZoom(15.5);
+            expect(map().easeTo).not.toHaveBeenCalled();
             expect(out.zoomOut).not.toHaveBeenCalled();
         });
 
@@ -676,12 +682,6 @@ describe('useMap focus', () => {
             expect(out.zoomOut).toHaveBeenCalledWith(null);
             expect(map().easeTo).not.toHaveBeenCalled();
             expect(map().fitBounds).not.toHaveBeenCalled();
-        });
-
-        it('does not ease when nothing steps', () => {
-            out.api!.setFocus({ level: 'ward', code: 1448 });
-            userZoom(13);
-            expect(map().easeTo).not.toHaveBeenCalled();
         });
     });
 });

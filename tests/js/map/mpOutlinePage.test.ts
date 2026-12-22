@@ -199,7 +199,7 @@ describe('MP outlines over the MCA wards, on the page', () => {
         const badge = () =>
             w
                 .findAll('button')
-                .find((b) => b.text().includes('Map'))!
+                .find((b) => b.text().includes('Layers'))!
                 .find('.rounded-full')
                 .text();
         expect(badge()).toBe('1');
@@ -278,7 +278,7 @@ describe('MP outlines over the MCA wards, on the page', () => {
         const w = await mountPage('?seat=mca', at.county);
         await w
             .findAll('button')
-            .find((b) => b.text().includes('Map'))!
+            .find((b) => b.text().includes('Layers'))!
             .trigger('click');
         await flushPromises();
         const panel = w.findComponent(LayersPanel);

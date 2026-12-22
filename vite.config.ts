@@ -69,13 +69,32 @@ export default defineConfig({
                 name: 'Kenya Electoral Map',
                 short_name: 'Electoral Map',
                 description:
-                    "Kenya's 47 counties, 290 constituencies and 1,450 wards, with the seats they elect.",
+                    "A pocketbook of Kenya's 47 counties, 290 constituencies and 1,450 wards: who represents them, how many voters they have, and how the 2027 election works.",
+                categories: ['government', 'education', 'reference'],
                 lang: 'en',
                 start_url: '/',
                 scope: '/',
                 display: 'standalone',
                 theme_color: '#EEF1EF',
                 background_color: '#EEF1EF',
+                // Held-down icon on a phone: straight to a section (see resources/js/lib/tabs.ts).
+                shortcuts: [
+                    {
+                        name: 'Find a place',
+                        short_name: 'Places',
+                        url: '/?view=places',
+                    },
+                    {
+                        name: 'Voters and census in numbers',
+                        short_name: 'Numbers',
+                        url: '/?view=numbers',
+                    },
+                    {
+                        name: 'Election handbook',
+                        short_name: 'Handbook',
+                        url: '/?view=handbook',
+                    },
+                ],
                 icons: [
                     {
                         src: '/icons/pwa-192.png',
@@ -156,6 +175,9 @@ export default defineConfig({
                         handler: 'NetworkFirst',
                         options: {
                             cacheName: 'pages',
+                            // A section (`?view=numbers`) or a party's `?in=` is the same saved
+                            // page: the app reads the rest of the address itself.
+                            matchOptions: { ignoreSearch: true },
                             networkTimeoutSeconds: 3,
                             expiration: { maxEntries: 50 },
                             cacheableResponse: { statuses: [200] },
@@ -190,6 +212,17 @@ export default defineConfig({
                             cacheName: 'seats',
                             networkTimeoutSeconds: 3,
                             expiration: { maxEntries: 4 },
+                            cacheableResponse: { statuses: [200] },
+                        },
+                    },
+                    {
+                        // Census and registered voters change once a census or register.
+                        urlPattern: ({ url }) =>
+                            url.pathname === '/data/stats.json',
+                        handler: 'StaleWhileRevalidate',
+                        options: {
+                            cacheName: 'stats',
+                            expiration: { maxEntries: 2 },
                             cacheableResponse: { statuses: [200] },
                         },
                     },

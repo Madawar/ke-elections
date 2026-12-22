@@ -1,5 +1,5 @@
 // Onboarding: the first-visit tour, the one-time contextual tips, and the rules that keep them
-// apart from each other and from the outside-tap hint. The words live here so the About sheet's
+// apart from each other and from the outside-tap hint. The words live here so the Handbook's
 // help and the popovers say the same thing.
 //
 // Storage: `kem.onboarded.v1` for the tour, `kem.tip.<id>` for each tip. Storage can be blocked,
@@ -108,7 +108,7 @@ export type Side = 'above' | 'below' | 'left' | 'right';
 
 export interface TourStep {
     id: 'search' | 'map' | 'seat-chips' | 'legend' | 'locate' | 'share';
-    /** The About sheet's name for the step. */
+    /** The Handbook's name for the step. */
     label: string;
     /** `data-onboarding` values to point at; the first one on screen is used. */
     anchors: string[];

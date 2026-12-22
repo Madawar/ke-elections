@@ -32,6 +32,13 @@ import {
     topCountiesScope,
 } from './topCountiesCard';
 import { type ViewState, headlineFor } from './viewState';
+import {
+    type VotersCardView,
+    votersGroupLine,
+    votersHeadline,
+    votersNote,
+    votersScope,
+} from './votersCard';
 
 export type CaptionPlatform = 'instagram' | 'x';
 
@@ -221,6 +228,32 @@ export function numbersCaption(
         ...card.rows.map(numbersRowLine),
         '',
         numbersNote(card),
+        '',
+        sourceText(card, 10),
+        url,
+        '',
+        TAGS,
+    ].join('\n');
+}
+
+/**
+ * The caption for "If they were 100 people": the headline, the register, one line per group with its
+ * voters, what changed, the source with its date, the link and the tags. On X only the headline,
+ * source, link and tags fit.
+ */
+export function votersCaption(
+    card: VotersCardView,
+    url: string,
+    platform: CaptionPlatform = 'instagram',
+    headline = votersHeadline(card),
+): string {
+    if (platform === 'x') return xCaption(card, url, headline);
+    return [
+        clip(headline, 300),
+        '',
+        ...card.groups.map(votersGroupLine),
+        '',
+        `${votersScope(card)}. ${votersNote(card)}`.trim(),
         '',
         sourceText(card, 10),
         url,

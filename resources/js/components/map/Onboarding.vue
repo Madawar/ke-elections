@@ -199,6 +199,12 @@ function dismiss() {
     else close(true);
 }
 
+/** What the popover points at has gone from the screen: close whatever is open. */
+function leave() {
+    dismissTip();
+    if (current.value?.kind === 'tour') closeTour();
+}
+
 /** The point the "map" step shows: the middle of the part of the map no panel covers. */
 function mapCentre(el: HTMLElement): Box {
     const r = el.getBoundingClientRect();
@@ -314,7 +320,7 @@ const pointerStyle = computed(() => {
         : { top: `${p.arrow - 5}px` };
 });
 
-defineExpose({ startTour, restartTour, showTip, dismissTip, busy });
+defineExpose({ startTour, restartTour, showTip, dismissTip, leave, busy });
 </script>
 
 <template>

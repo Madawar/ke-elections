@@ -1,5 +1,35 @@
 # Changelog
 
+## Unreleased
+
+### Four sections
+- **Map, Places, Numbers and Handbook** are a bar along the bottom of a phone, and a row at the top
+  of the side panel on a wide screen. Each has its own address (`?view=numbers`), and the phone's
+  back gesture leaves it for the map.
+- **Places** replaces the list: every county, constituency or ward, narrowed by name or code, by
+  county and constituency, and by the party that holds the seat, in order of any figure.
+- **Numbers** draws the register and the census for wherever the map is: the voters as 100 people,
+  the places inside ranked, how the place compares with every other of its kind, one square
+  kilometre dot by dot, and the average home. The 100 voters are a share card too.
+- **Handbook** has the key dates to 10 August 2027, the six ballot papers, and what happens before,
+  on and after election day, each part with its sources. The "About" page is at the end of it.
+
+### Data
+- **IEBC's register of 8 December 2026** for every ward, by sex and age band, beside the 2022 one:
+  25,425,975 voters in wards, 15.0% more than in 2022. It is an interim register.
+- **New map colourings:** the change in registered voters, and the share aged 18 to 35.
+
+### Scrolling and zooming
+- **The sheet on a phone** can be read at half height (its content did not scroll there before),
+  moves with the finger from anywhere on it, goes where it is flicked, and finds each place where
+  it was left scrolled.
+- **Zooming** stays under the fingers or the pointer. Zooming back out puts the place in the middle.
+
+### Offline
+- **One visit is enough:** the map, every place, its leaders and figures, and the handbook then open
+  with no connection, including places never opened before.
+- **Install** from the Handbook, with shortcuts to the sections from the app's icon.
+
 ## 0.4.0, 27 November 2026
 
 ### Four new share cards

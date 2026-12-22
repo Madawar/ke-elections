@@ -4,9 +4,10 @@
 import { nextTick, onMounted, ref, watch } from 'vue';
 import type { ColourKey } from '@/lib/map/colouring';
 import type { MapLevel } from '@/lib/map/levels';
+import type { StatKey } from '@/lib/stats';
 import { chipStepUp } from '@/lib/map/seatMode';
 
-type ChipKey = Exclude<ColourKey, 'province'>;
+type ChipKey = Exclude<ColourKey, 'province' | StatKey>;
 
 const props = defineProps<{
     /** Seats with no approved data yet: shown, but they cannot be chosen. */
