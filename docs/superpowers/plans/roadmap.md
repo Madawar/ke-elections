@@ -78,6 +78,11 @@ a feature finishes.
    - Draft content, for the **owner to review before the build**, is in
      `docs/research/voter-guide/` (`guide-en.md`, `slides-en.md`, `facts.csv`: 128 facts, 118
      verified, 7 partial, 3 unverified).
+   - **Built as the Handbook section (2026-12-22), its words waiting for the owner's review:**
+     `resources/js/lib/handbook.ts`. Only verified facts are in it. Left out as partial or
+     unverified: SMS to 70000, the day registration closes, the name KIEMS, the number of
+     marginalised-group seats, when governors are sworn in, the 10 May 2027 by-election cut-off
+     and the MCA by-election deadline. The Kiswahili version and the carousel are left.
 - ~~Task 3B map controls~~ **Done in v0.2.0.** The spec is in `2026-11-26-people-search-focus.md`, Task 3, items
    (b), (c) and (g). It goes on its own branch:
    - (b) Seat chips on top of the map; the owner chose this placement.
@@ -109,16 +114,24 @@ a feature finishes.
        inside the focus) colour views, under "Colour by numbers" in the map settings, with a
        stepped key, its source and date, and the figure in the hover tooltip.
      - "<unit> in numbers" in the unit panel: voters for every unit, the census for counties.
+   - **Added on the same branch (2026-12-22), waiting for the owner's review:**
+     - IEBC's register as at 8 December 2026 per ward, by sex and age band, beside 2022's;
+       `scripts/data/extract-register-2026.mjs` makes and checks the CSV. It is interim: import the
+       next one the same way after registration ends on 9 February 2027, and the certified one
+       after the audit.
+     - Two more colour views: the change since 2022, and the share of voters aged 18 to 35.
+     - The Places, Numbers and Handbook sections, and offline use after one visit.
    - **Open questions for the owner:**
      - Steps are national fifths for the level, so every Nairobi constituency (all over
        113,000 voters) is in the top step. Scale within the focused county instead?
      - Census ward and constituency figures: KNBS publishes none (Volume II is by sub-county,
        division, location and sub-location), so the census stays county-level.
-     - The register's "as of" is 23 June 2022, the date IEBC produced the PDFs (metadata).
+     - The 2022 register's "as of" is 23 June 2022, the date IEBC produced the PDFs (metadata).
+     - Central Imenti's ward changes since 2022 (from -46.5% to +78.9%) are in IEBC's own two
+       PDFs and look like wards swapped in one of them; see `data/sources/README.md`.
    - **Left:**
      - Unit areas for constituencies and wards (no official table found yet).
-     - The IEBC 2027 calendar.
-     - Pocketbook cards per level.
+     - Pocketbook cards per level (the 100 voters card is one).
    - The **by-election model and data fixes** (below).
    - **Past results, pending the owner's yes:**
      - 2022 presidential totals per constituency from Form 34B, reconciled to Form 34C.
@@ -148,7 +161,8 @@ a feature finishes.
      - **Mzalendo:** links only, through a reviewed `data/sources/links/mzalendo.csv` keyed by
        codes. That's about 1 day of checking, for 399 of 416 rows matched. There's no licence to
        reuse its numbers, and no attendance data exists to show.
-5. **Numeric-view infographics:** census and voters, with a top-10 bar chart.
+5. **Numeric-view infographics:** the Numbers section and its 100 voters card are done. A top-10
+   bar chart and a census card to share are left.
 6. **Animated video export.** Plan: `2026-11-26-social-export.md`, Task 2. The spike proved:
    - **Use WebCodecs `VideoEncoder`** (H.264 `avc1.640028`, 1080×1920, 30 fps, timestamps from
      the frame index, a faststart MP4). It gave exactly 210 frames, 7.0 s and 2.1 MB with sharp
