@@ -18,6 +18,7 @@ import {
     numbersCaption,
     partyCaption,
     topCountiesCaption,
+    votersCaption,
     type CaptionPlatform,
 } from './caption';
 import {
@@ -50,6 +51,11 @@ import {
     topCountiesHeadline,
 } from './topCountiesCard';
 import { type TopCountiesLayout, topCountiesLayout } from './topCountiesLayout';
+import {
+    type VotersCardView,
+    votersHeadline,
+} from './votersCard';
+import { type VotersLayout, votersLayout } from './votersLayout';
 import type { Box } from './layout';
 import { type ViewLayout, viewLayout } from './viewLayout';
 import { type ViewMapSpec, viewMapAspect } from './viewMap';
@@ -66,6 +72,7 @@ import NumbersCard from '@/components/export/NumbersCard.vue';
 import PartyCard from '@/components/export/PartyCard.vue';
 import TopCountiesCard from '@/components/export/TopCountiesCard.vue';
 import ViewCard from '@/components/export/ViewCard.vue';
+import VotersCard from '@/components/export/VotersCard.vue';
 import { type MapTheme, THEMES, type ThemeName } from '@/lib/map/theme';
 import type { SeatsData } from '@/lib/seats';
 import type { UnitIndex } from '@/lib/units';
@@ -77,7 +84,8 @@ export type ShareableView =
     | NumbersCardView
     | TopCountiesCardView
     | FiveSeatsCardView
-    | BallotsCardView;
+    | BallotsCardView
+    | VotersCardView;
 export type ShareLayout =
     | ViewLayout
     | PartyLayout
@@ -85,7 +93,8 @@ export type ShareLayout =
     | NumbersLayout
     | TopCountiesLayout
     | FiveSeatsLayout
-    | BallotsLayout;
+    | BallotsLayout
+    | VotersLayout;
 export type ShareKind = ShareableView['kind'];
 
 /** What a layout is laid out for besides the card: its headline, link and map shape. */
@@ -419,6 +428,29 @@ const BALLOTS: CardKind<BallotsCardView> = {
     component: BallotsCard,
 };
 
+const VOTERS: CardKind<VotersCardView> = {
+    key: 'voters',
+    // No map: square for feeds, story for TikTok and Reels.
+    sizes: ['square', 'story'],
+    editableHeadline: true,
+    headlineWording: FACTS_WORDING,
+    label: () => '100 voters',
+    headline: votersHeadline,
+    caption: votersCaption,
+    layout: votersLayout,
+    maps: () => [],
+    aspect: () => 1,
+    copy: (view) => ({
+        title: 'Share these numbers',
+        description: `The registered voters of ${view.name} by sex and age, sized for Instagram or stories.`,
+    }),
+    // The card carries its own numbers, and its colours follow its theme.
+    inTheme: (view, theme) => ({ ...view, theme }),
+    filename: (view, size) =>
+        `kenya-electoral-map-voters-${view.code === null ? 'kenya' : `${view.level}-${view.code}`}-${size}.png`,
+    component: VotersCard,
+};
+
 type ViewOfKind = { [V in ShareableView as V['kind']]: V };
 
 const CARDS: { [K in ShareKind]: CardKind<ViewOfKind[K]> } = {
@@ -429,6 +461,7 @@ const CARDS: { [K in ShareKind]: CardKind<ViewOfKind[K]> } = {
     topCounties: TOP_COUNTIES,
     fiveSeats: FIVE_SEATS,
     ballots: BALLOTS,
+    voters: VOTERS,
 };
 
 // TypeScript cannot follow a union of views to the matching entry, so this one lookup says it.

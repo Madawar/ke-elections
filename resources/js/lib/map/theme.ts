@@ -113,7 +113,7 @@ export const BOUNDARIES_CREDIT =
 export const CODES_CREDIT = 'Codes: Kenya Gazette Notice 13771 (2026)';
 /** The town names on the map. */
 export const TOWNS_CREDIT = 'Towns: © OpenStreetMap contributors';
-/** Shown in the About sheet and on every export with a map (plan: Global Constraints). */
+/** Shown in the Handbook and on every export with a map (plan: Global Constraints). */
 export const ATTRIBUTION = [BOUNDARIES_CREDIT, CODES_CREDIT, TOWNS_CREDIT].join(
     '; ',
 );

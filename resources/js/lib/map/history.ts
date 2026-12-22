@@ -7,6 +7,12 @@
 // A party's profile (`/party/uda`) is another state of the same page: opening it pushes an entry
 // that remembers the focus it was opened over, closing it goes back to the entry it was opened
 // from, and Back or Forward onto it reopens it over that focus.
+//
+// The sections beside the map (Places, Numbers, Handbook) are states too: `?view=places` on the
+// focus's own path. Opening one pushes an entry, moving between them stays on that entry, and the
+// Map tab goes back to the entry it was opened from, so the phone's back gesture always leaves a
+// section for the map (and, after picking a place in one, comes back to it).
+import { type TabPage, tabPageFrom, withTabPage } from '../tabs';
 import type { FocusSelection } from './focus';
 import {
     type PartyScope,
@@ -32,11 +38,13 @@ export interface RestoreOptions {
     party?: string;
     /** What the profile's numbers cover (null: all of Kenya); set with `party`. */
     partyScope?: PartyScope;
+    /** Set when the entry is one of the sections beside the map. */
+    page?: TabPage;
 }
 
 /** What the history needs from the browser, so it can be tested without one. */
 export interface FocusHistoryPort {
-    /** The address bar's path now. */
+    /** The address bar's path now, with a party's `?in=` or a section's `?view=`. */
     path(): string;
     push(
         path: string,
@@ -62,17 +70,20 @@ export interface FocusHistoryPort {
  * a place above it, so a link to one starts with the map on the scope, and null for all of Kenya.
  */
 export function focusFromPath(path: string): FocusSelection | null | undefined {
-    if (path === '/') return null;
     const party = parsePartyPath(path);
     if (party) return party.scope && { ...party.scope };
-    return parseUnitPath(path) ?? undefined;
+    const plain = tabPageFrom(path) ? path.split('?')[0] : path;
+    if (plain === '/') return null;
+    return parseUnitPath(plain) ?? undefined;
 }
 
 /** The party (lower-case abbreviation) a party page's address names; null for any other path. */
 export const partyFromPath = (path: string) => parsePartyPath(path)?.abbrev ?? null;
 
-const pathFor = (focus: FocusSelection | null) =>
-    focus ? unitPath(focus.level, focus.code) : '/';
+const pathFor = (focus: FocusSelection | null, page: TabPage | null = null) =>
+    withTabPage(focus ? unitPath(focus.level, focus.code) : '/', page);
+const sameFocus = (a: FocusSelection | null, b: FocusSelection | null) =>
+    a?.level === b?.level && a?.code === b?.code;
 
 export function createFocusHistory(
     port: FocusHistoryPort,
@@ -110,9 +121,11 @@ export function createFocusHistory(
         }
         // A profile is shown over the focus it was opened over, which its address does not say.
         if (party) focus = stack[at]?.focus ?? null;
+        const page = tabPageFrom(path);
         onRestore(focus, {
             ...(asked ?? { fit: true }),
             ...(party && { party: party.abbrev, partyScope: party.scope }),
+            ...(page && { page }),
         });
         // The entry keeps the page Inertia saved for it; this brings Inertia's own copy in line.
         if (party) port.replace(path, focus, party);
@@ -120,8 +133,13 @@ export function createFocusHistory(
     });
 
     return {
-        record(focus: FocusSelection | null, cause: HistoryCause) {
-            const path = pathFor(focus);
+        /** The focus changed; `page` is the section it changed in, when that stays open. */
+        record(
+            focus: FocusSelection | null,
+            cause: HistoryCause,
+            page: TabPage | null = null,
+        ) {
+            const path = pathFor(focus, page);
             if (path === stack[at].path) return;
             if (cause !== 'user' && path === stack[at - 1]?.path) {
                 at--;
@@ -162,6 +180,37 @@ export function createFocusHistory(
                 abbrev: abbrev.toLowerCase(),
                 scope,
             });
+        },
+        /** The person opened a section over `focus`; from one section to another is the same entry. */
+        openPage(page: TabPage, focus: FocusSelection | null) {
+            const path = pathFor(focus, page);
+            if (path === stack[at].path) return;
+            if (tabPageFrom(stack[at].path)) {
+                stack[at] = { path, focus };
+                port.replace(path, focus);
+                return;
+            }
+            stack = [...stack.slice(0, at + 1), { path, focus }];
+            at++;
+            port.push(path, focus);
+        },
+        /** The person went to the map: back to where the section was opened from, if that shows it. */
+        closePage(focus: FocusSelection | null) {
+            if (!tabPageFrom(stack[at].path)) return;
+            const before = stack[at - 1];
+            if (
+                before &&
+                !tabPageFrom(before.path) &&
+                sameFocus(before.focus, focus)
+            ) {
+                at--;
+                pending.push({ fit: false });
+                port.back();
+                return;
+            }
+            const path = pathFor(focus);
+            stack[at] = { path, focus };
+            port.replace(path, focus);
         },
         /** Where we are among this page's entries (0 is the first: Back from there leaves). */
         get index() {

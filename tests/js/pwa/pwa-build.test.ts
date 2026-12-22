@@ -3,6 +3,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { tabPageFrom } from '@/lib/tabs';
 
 const PUBLIC = resolve(__dirname, '../../../public');
 const SW = resolve(PUBLIC, 'sw.js');
@@ -94,6 +95,10 @@ describe('service worker', () => {
         expect(sw).toContain('(county|constituency|ward)');
         // and a party's page (/party/uda) is one of them
         expect(sw).toContain('party\\/[a-z0-9]+');
+        // a section (`?view=numbers`) opens offline from the page saved without it
+        expect(sw).toMatch(
+            /cacheName:"pages",(?:(?!cacheName).)*ignoreSearch:!0/,
+        );
         expect(sw).toMatch(/NetworkFirst\(\{cacheName:"seats"/);
         expect(sw).toContain('importScripts("/sw-reset-pages.js")');
         expect(
@@ -117,6 +122,7 @@ describe('web app manifest', () => {
             theme_color: string;
             background_color: string;
             icons: { src: string; sizes: string; purpose?: string }[];
+            shortcuts: { name: string; url: string }[];
         };
     }
 
@@ -128,6 +134,11 @@ describe('web app manifest', () => {
         expect(m.display).toBe('standalone');
         expect(m.theme_color.toUpperCase()).toBe('#EEF1EF');
         expect(m.background_color.toUpperCase()).toBe('#EEF1EF');
+    });
+
+    it('has a shortcut to each section, at an address the app opens', () => {
+        const pages = manifest().shortcuts.map((s) => tabPageFrom(s.url));
+        expect(pages).toEqual(['places', 'numbers', 'handbook']);
     });
 
     it('has 192 and 512 icons plus a maskable one, all present on disk', () => {

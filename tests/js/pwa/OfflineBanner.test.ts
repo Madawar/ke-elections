@@ -1,5 +1,5 @@
 import { mount } from '@vue/test-utils';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 import OfflineBanner from '@/components/OfflineBanner.vue';
 
@@ -28,6 +28,18 @@ describe('OfflineBanner', () => {
         expect(wrapper.text()).toContain(TEXT);
         expect(wrapper.get('[role="status"]').text()).toContain(TEXT);
         wrapper.unmount();
+    });
+
+    it('gets out of the way after a few seconds', async () => {
+        vi.useFakeTimers();
+        setOnline(false);
+        const wrapper = mount(OfflineBanner);
+        expect(wrapper.text()).toContain(TEXT);
+        vi.advanceTimersByTime(6000);
+        await nextTick();
+        expect(wrapper.text()).not.toContain(TEXT);
+        wrapper.unmount();
+        vi.useRealTimers();
     });
 
     it('follows the offline and online events', async () => {

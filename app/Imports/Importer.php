@@ -242,6 +242,30 @@ abstract class Importer
         return $date->format('Y-m-d');
     }
 
+    /** A whole number of people, voters or households (no separators, not negative). */
+    protected function checkCount(int $line, string $value, ImportReport $report, string $field): ?int
+    {
+        if (! preg_match('/^\d+$/', $value)) {
+            $report->error($line, "{$field}: '{$value}' is not a whole number (write 1208333, not 1,208,333)");
+
+            return null;
+        }
+
+        return (int) $value;
+    }
+
+    /** A positive decimal with at most $places decimal places, returned as written ("219.9"). */
+    protected function checkDecimal(int $line, string $value, ImportReport $report, string $field, int $places = 1): ?string
+    {
+        if (! preg_match('/^\d+(\.\d{1,'.$places.'})?$/', $value) || (float) $value <= 0) {
+            $report->error($line, "{$field}: '{$value}' is not a positive number with at most {$places} decimal place(s)");
+
+            return null;
+        }
+
+        return $value;
+    }
+
     protected function checkSeat(int $line, string $value, ImportReport $report): ?Seat
     {
         $seat = Seat::tryFrom(strtolower($value));

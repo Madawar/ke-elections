@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Data\SeatsController;
+use App\Http\Controllers\Data\StatsController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -11,3 +12,7 @@ use Illuminate\Support\Facades\Route;
 Route::get('/data/seats.json', SeatsController::class)
     ->middleware('cache.headers:public;max_age=300;etag')
     ->name('data.seats');
+
+Route::get('/data/stats.json', StatsController::class)
+    ->middleware('cache.headers:public;max_age=300;etag')
+    ->name('data.stats');

@@ -193,7 +193,7 @@ describe('the seat chips and the legend share one colour mode', () => {
         const w = await mountPage();
         await w
             .findAll('button')
-            .find((b) => b.text().includes('Map'))!
+            .find((b) => b.text().includes('Layers'))!
             .trigger('click');
         await flushPromises();
         const panel = w.findComponent(LayersPanel);
@@ -428,7 +428,7 @@ describe('the seat chips and the legend share one colour mode', () => {
         ) => {
             await w
                 .findAll('button')
-                .find((b) => b.text().includes('Map'))!
+                .find((b) => b.text().includes('Layers'))!
                 .trigger('click');
             await flushPromises();
             return w.findComponent(LayersPanel);

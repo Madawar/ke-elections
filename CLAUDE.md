@@ -47,7 +47,7 @@ Local (Docker):
 Cloud session (no Docker; `scripts/cloud/session-start.sh` has already installed deps,
 started MySQL and built assets): `php artisan test`, `npm run test:js`.
 
-Data: `php artisan data:import {parties|holders|nominations} <file.csv> [--dry-run]`; formats and
+Data: `php artisan data:import {parties|holders|nominations|census|voters} <file.csv> [--dry-run]`; formats and
 rules in `docs/data-import.md`, sources in `data/sources/README.md`.
 
 ## Rules that are not negotiable
