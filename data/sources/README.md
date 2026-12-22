@@ -11,19 +11,40 @@ could not be confirmed is marked `confidence` medium or low with a note.
 | `holders/mca.csv` | 1,450 MCAs elected 2022 (including the 29 Aug and 8 Dec 2022 postponed polls) and 23 ward by-elections since | IEBC gazette notices in `raw_mca/` (GN 9956 with corrigenda 10534 and 10711, 10535, 15569, 143, 15732, 17611 with corrigenda 17612 and 17614, 3105, 7394); printed code errors fixed by ward name within the constituency and noted per row |
 | `stats/census_2019_county.csv` | KNBS 2019 census per county: population by sex, households, average household size, land area, density (census night 24/25 Aug 2019) | KNBS, 2019 Kenya Population and Housing Census Volume I (Nov 2019), Tables 2.2, 2.3 and 2.4; PDF in `raw_stats/` |
 | `stats/registered_voters_2022_ward.csv` | IEBC register of voters for the 2022 general election, per ward (22,102,532 voters in 1,450 wards) | IEBC, registered voters per county assembly ward, constituency and county (PDFs produced 23 Jun 2022, in `raw_stats/`) |
+| `stats/registered_voters_2026_ward.csv` | IEBC interim register as at 8 Dec 2026, per ward, by sex and age band (18 to 35; 36 and over): 25,425,975 voters in 1,450 wards | IEBC, voter registration statistics by county assembly ward (PDF published 17 Dec 2026); its text is in `raw_stats/iebc-2026-12-08-register-by-ward.txt` |
+| `stats/registered_voters_outside_wards.csv` | The voters in the same register who are in no ward: 9,943 abroad and 6,831 in prisons, making the national 25,442,749 | IEBC press release and annexes, 15 Dec 2026; its text is in `raw_stats/iebc-2026-12-15-press-release-register.txt` |
 | `holders/county_seats.csv` | 47 governors, 47 senators and 20 nominated senators, with changes since | IEBC gazette notices 9949, 9955, 10535, 10537; parliament.go.ke Senate list; Council of Governors (cog.go.ke) |
 
 Holder names are given-name first, in the gazette's spelling; where Parliament spells a name
 differently the row's `notes` say so. Parties are recorded as the party a person was elected or
 nominated on, not later alignment.
 
-The two `stats/` files are made from the PDFs in `raw_stats/` by
+The census and 2022 register files are made from the PDFs in `raw_stats/` by
 `node scripts/data/extract-stats.mjs`, which checks them as it goes: county names against the
 gazette list by code, sexes against totals, density against population and area, and every ward
 against IEBC's own constituency, county and national totals (all match exactly). The register's
 `as_of` is the date IEBC produced the PDFs (their metadata), since the documents carry no date.
 The national register of 22,120,458 also has 10,443 diaspora and 7,483 prison voters, who are in
 no ward; their PDFs are in `raw_stats/` for reference but are not imported.
+
+The December 2026 register files are made by `node scripts/data/extract-register-2026.mjs` from the
+text of two IEBC PDFs (`pdftotext -layout`; the PDFs are 14 MB, so only their text is kept here):
+
+| PDF | Published | SHA-256 |
+|---|---|---|
+| [Statistics by ward](https://www.iebc.or.ke/uploads/resources/ea094a75621fc8d8.pdf) | 17 Dec 2026 | `890f6979092f3085ec487b4cdd0b50cd47222ea9e6e25dea10fe363f30753938` |
+| [Press release, county and constituency annexes](https://www.iebc.or.ke/uploads/resources/5b068272ae82138e.pdf) | 15 Dec 2026 | `9b848587789a0204cf182e06e2cd280344cf0e5d52881171b2f19b82f3f1bb9f` |
+
+The script adds up every sex and age group of the 1,450 wards and writes nothing unless each one
+matches IEBC's own figures for all 290 constituencies, all 47 counties and Kenya. Things to know
+about this register:
+- It is **interim**. Registration resumes on 11 January 2027 and the register will be audited, so
+  the final one for August 2027 will differ. Import it as a new file when it is published.
+- Change since 2022 is a difference between two registers. It includes voters who moved their
+  registration from one ward to another, not only new voters.
+- Central Imenti's wards (285 to 288) changed by between −46.5% and +78.9%, while the
+  constituency grew 8.7%. That is what IEBC published, so it is kept as it is: it looks like
+  registration centres being filed under a different ward, not people leaving.
 
 Known gaps:
 - MCA by-elections between January 2023 and October 2025 may be missing: the IEBC gazette list shows none in that period.

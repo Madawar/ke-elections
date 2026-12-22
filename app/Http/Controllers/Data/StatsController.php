@@ -2,15 +2,17 @@
 
 namespace App\Http\Controllers\Data;
 
+use App\Imports\VotersImporter;
 use App\Models\CensusCounty;
 use App\Models\RegisteredVoters;
 use App\Models\Unit;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Arr;
 use stdClass;
 
 /**
- * GET /data/stats.json: the latest census per county and the latest register of voters per
- * ward, for the map's "Population" and "Registered voters" views and the unit panel.
+ * GET /data/stats.json: the latest census per county, and the latest two registers of voters per
+ * ward, for the map's figure views, the "Numbers" and "Places" tabs and the unit panel.
  *
  * Registered voters are stored per ward only. Constituency, county and Kenya figures are sums of
  * the wards (IEBC's own totals add up exactly; scripts/data/extract-stats.mjs checks that), and
@@ -66,40 +68,78 @@ class StatsController
         ];
     }
 
-    /** @return array<string, mixed>|null */
+    /**
+     * The latest register, with the sex and age groups where IEBC gives them, and the register
+     * before it, so the map can show what changed.
+     *
+     * @return array<string, mixed>|null
+     */
     private function voters(): ?array
     {
-        $asOf = RegisteredVoters::query()->max('as_of');
-        if ($asOf === null) {
+        $dates = RegisteredVoters::query()->distinct()->orderByDesc('as_of')->limit(2)->pluck('as_of')
+            ->map(fn ($d) => substr((string) $d, 0, 10))->all();
+        if ($dates === []) {
             return null;
         }
-        $rows = RegisteredVoters::query()->where('as_of', $asOf)->orderBy('ward_code')->get();
-        $first = $rows->first();
 
-        $constituencyOfWard = Unit::query()->where('level', 'ward')->pluck('parent_code', 'code');
-        $countyOfConstituency = Unit::query()->where('level', 'constituency')->pluck('parent_code', 'code');
-
-        $wards = [];
-        $constituencies = [];
-        $counties = [];
-        foreach ($rows as $r) {
-            $wards[$r->ward_code] = $r->registered_voters;
-            $constituency = $constituencyOfWard[$r->ward_code];
-            $county = $countyOfConstituency[$constituency];
-            $constituencies[$constituency] = ($constituencies[$constituency] ?? 0) + $r->registered_voters;
-            $counties[$county] = ($counties[$county] ?? 0) + $r->registered_voters;
-        }
-        ksort($constituencies);
-        ksort($counties);
+        $constituencyOfWard = Unit::query()->where('level', 'ward')->pluck('parent_code', 'code')->all();
+        $countyOfConstituency = Unit::query()->where('level', 'constituency')->pluck('parent_code', 'code')->all();
+        $register = fn (string $asOf) => $this->register($asOf, $constituencyOfWard, $countyOfConstituency);
 
         return [
-            'as_of' => substr((string) $asOf, 0, 10),
+            ...$register($dates[0]),
+            'previous' => isset($dates[1]) ? Arr::except($register($dates[1]), 'groups') : null,
+        ];
+    }
+
+    /**
+     * One register, its wards summed up to constituencies, counties and Kenya.
+     *
+     * @param  array<int, int>  $constituencyOfWard
+     * @param  array<int, int>  $countyOfConstituency
+     * @return array<string, mixed>
+     */
+    private function register(string $asOf, array $constituencyOfWard, array $countyOfConstituency): array
+    {
+        $rows = RegisteredVoters::query()->whereDate('as_of', $asOf)->orderBy('ward_code')->get();
+        $first = $rows->first();
+        $hasGroups = $first->male_18_35 !== null;
+
+        $totals = ['wards' => [], 'constituencies' => [], 'counties' => []];
+        $groups = $totals;
+        $kenya = array_fill(0, count(VotersImporter::GROUPS), 0);
+        foreach ($rows as $r) {
+            $constituency = $constituencyOfWard[$r->ward_code];
+            $units = [
+                'wards' => $r->ward_code,
+                'constituencies' => $constituency,
+                'counties' => $countyOfConstituency[$constituency],
+            ];
+            $of = array_map(fn (string $g) => (int) $r->getAttribute($g), VotersImporter::GROUPS);
+            foreach ($units as $level => $code) {
+                $totals[$level][$code] = ($totals[$level][$code] ?? 0) + $r->registered_voters;
+                foreach ($hasGroups ? $of : [] as $i => $n) {
+                    $groups[$level][$code][$i] = ($groups[$level][$code][$i] ?? 0) + $n;
+                }
+            }
+            foreach ($of as $i => $n) {
+                $kenya[$i] += $n;
+            }
+        }
+        // Keyed objects in code order, even when a level is empty.
+        $keyed = function (array $level): array|stdClass {
+            ksort($level);
+
+            return $level ?: new stdClass;
+        };
+
+        return [
+            'as_of' => $asOf,
             'source_url' => $first->source_url,
             'source_ref' => $first->source_ref,
-            'wards' => $wards ?: new stdClass,
-            'constituencies' => $constituencies ?: new stdClass,
-            'counties' => $counties ?: new stdClass,
-            'kenya' => array_sum($wards),
+            ...array_map($keyed, $totals),
+            'kenya' => array_sum($totals['wards']),
+            'groups' => $hasGroups ? [...array_map($keyed, $groups), 'kenya' => $kenya] : null,
         ];
     }
 }

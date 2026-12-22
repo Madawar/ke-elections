@@ -8,13 +8,14 @@ use Database\Seeders\UnitsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 
-// The real, sourced files in data/sources/stats/ (KNBS 2019 census, IEBC 2022 register): they are
-// small, and the checks below are about those exact published figures.
+// The real, sourced files in data/sources/stats/ (KNBS 2019 census, IEBC 2022 and December 2026
+// registers): they are small, and the checks below are about those exact published figures.
 
 uses(RefreshDatabase::class);
 
 const CENSUS_CSV = 'data/sources/stats/census_2019_county.csv';
 const VOTERS_CSV = 'data/sources/stats/registered_voters_2022_ward.csv';
+const VOTERS_2026_CSV = 'data/sources/stats/registered_voters_2026_ward.csv';
 
 /** @return array{0:int,1:string} */
 function importStats(string $kind, string $file, array $options = []): array
@@ -138,6 +139,37 @@ describe('registered voters import', function () {
         [$code, $out] = importEdited('voters', VOTERS_CSV, fn ($l) => setColumn($l, 2, 'as_of', '2027-01-01'));
         expect($code)->toBe(1)->and($out)->toContain('as_of: one file holds one register');
     });
+
+    test('imports the December 2026 register beside 2022, by sex and age band', function () {
+        importStats('voters', VOTERS_CSV);
+        [$code, $out] = importStats('voters', VOTERS_2026_CSV);
+
+        // IEBC's own totals for the wards: 25,442,749 less the diaspora (9,943) and prisons (6,831).
+        expect($code)->toBe(0)
+            ->and($out)->toContain('1450 created')
+            ->and(RegisteredVoters::count())->toBe(2900)
+            ->and((int) RegisteredVoters::whereDate('as_of', '2026-12-08')->sum('registered_voters'))->toBe(25_425_975);
+
+        $portReitz = RegisteredVoters::where('ward_code', 1)->whereDate('as_of', '2026-12-08')->first();
+        expect($portReitz->registered_voters)->toBe(19_263)
+            ->and($portReitz->female_18_35)->toBe(3_672)
+            ->and($portReitz->others_36_plus)->toBe(0)
+            ->and(RegisteredVoters::where('ward_code', 1)->whereDate('as_of', '2022-06-23')->value('male_18_35'))->toBeNull();
+
+        [, $out] = importStats('voters', VOTERS_2026_CSV);
+        expect($out)->toContain('1450 unchanged');
+    });
+
+    test('rejects sex and age groups that do not add up, or that are only partly there', function () {
+        [$code, $out] = importEdited('voters', VOTERS_2026_CSV, fn ($l) => setColumn($l, 2, 'female_18_35', '3673'));
+        expect($code)->toBe(1)
+            ->and($out)->toContain('Line 2: the sex and age groups add up to 19264, not registered_voters 19263');
+
+        [$code, $out] = importEdited('voters', VOTERS_2026_CSV, fn ($l) => [str_replace('others_36_plus', 'other', $l[0]), ...array_slice($l, 1)]);
+        expect($code)->toBe(1)
+            ->and($out)->toContain('come together or not at all; missing: others_36_plus')
+            ->and(RegisteredVoters::count())->toBe(0);
+    });
 });
 
 describe('stats endpoint', function () {
@@ -172,6 +204,28 @@ describe('stats endpoint', function () {
             ->and($json['voters']['counties']['28'])->toBe(213_884)
             ->and($json['voters']['constituencies']['1'])->toBe(93_561)
             ->and($json['voters']['constituencies']['290'])->toBe(123_163)
-            ->and($json['voters']['kenya'])->toBe(22_102_532);
+            ->and($json['voters']['kenya'])->toBe(22_102_532)
+            // One register, with no breakdown: nothing to compare and no groups.
+            ->and($json['voters']['groups'])->toBeNull()
+            ->and($json['voters']['previous'])->toBeNull();
+    });
+
+    test('serves the latest register with its groups, and the one before it', function () {
+        importStats('voters', VOTERS_2026_CSV);
+        importStats('voters', VOTERS_CSV);
+
+        $voters = $this->getJson('/data/stats.json')->assertOk()->json('voters');
+
+        // The figures IEBC printed for Nairobi City (047) and Mathare (290) on 15 December 2026.
+        expect($voters['as_of'])->toBe('2026-12-08')
+            ->and($voters['counties']['47'])->toBe(2_690_221)
+            ->and($voters['groups']['counties']['47'])->toBe([527_698, 501_462, 308, 910_336, 750_384, 33])
+            ->and($voters['groups']['constituencies']['290'])->toBe([27_270, 26_758, 18, 45_450, 36_332, 2])
+            ->and($voters['groups']['wards'])->toHaveCount(1450)
+            ->and(array_sum($voters['groups']['kenya']))->toBe($voters['kenya'])
+            ->and($voters['previous']['as_of'])->toBe('2022-06-23')
+            ->and($voters['previous']['counties']['47'])->toBe(2_415_310)
+            ->and($voters['previous']['kenya'])->toBe(22_102_532)
+            ->and($voters['previous'])->not->toHaveKey('groups');
     });
 });
