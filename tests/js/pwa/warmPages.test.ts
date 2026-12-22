@@ -1,5 +1,11 @@
-import { describe, expect, it, vi } from 'vitest';
-import { PUBLIC_PAGE_HEADER, warmPages } from '@/lib/pwa/warmPages';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+    DATA_FILES,
+    PUBLIC_PAGE_HEADER,
+    savedForOffline,
+    warmData,
+    warmPages,
+} from '@/lib/pwa/warmPages';
 
 function fakeCache(present: string[]) {
     const stored = new Set(present);
@@ -81,5 +87,61 @@ describe('party pages', () => {
         const other = fakeCache([]);
         await warmPages(other, '/party/a_b', async () => publicPage());
         expect([...other.stored]).toEqual(['/']);
+    });
+});
+
+describe('warmData', () => {
+    const urls = DATA_FILES.map((f) => f.url);
+
+    it('saves the figures and the office holders a first visit fetched too early', async () => {
+        const caches: Record<string, ReturnType<typeof fakeCache>> = {};
+        await warmData(
+            async (name) => (caches[name] ??= fakeCache([])),
+            async () => new Response('{}'),
+        );
+        expect(Object.keys(caches).sort()).toEqual(['seats', 'stats']);
+        expect(Object.values(caches).flatMap((c) => [...c.stored]).sort()).toEqual(
+            [...urls].sort(),
+        );
+    });
+
+    it('leaves what is saved alone, and saves no error page', async () => {
+        const fetcher = vi.fn(async () => new Response('', { status: 500 }));
+        const seats = fakeCache(['/data/seats.json']);
+        const stats = fakeCache([]);
+        await warmData(
+            async (name) => (name === 'seats' ? seats : stats),
+            fetcher,
+        );
+        expect(fetcher).toHaveBeenCalledOnce();
+        expect(stats.stored.size).toBe(0);
+    });
+
+    it('does not fail with no connection', async () => {
+        await expect(
+            warmData(
+                async () => fakeCache([]),
+                async () => {
+                    throw new TypeError('Failed to fetch');
+                },
+            ),
+        ).resolves.toBeUndefined();
+    });
+});
+
+describe('savedForOffline', () => {
+    afterEach(() => vi.unstubAllGlobals());
+    const storage = (missing?: string) => ({
+        match: async (url: RequestInfo | URL) =>
+            url === missing ? undefined : new Response(''),
+    });
+
+    it('needs the worker, the page and both data files', async () => {
+        vi.stubGlobal('navigator', { serviceWorker: { controller: {} } });
+        expect(await savedForOffline(storage())).toBe(true);
+        for (const url of ['/', '/data/seats.json', '/data/stats.json'])
+            expect(await savedForOffline(storage(url)), url).toBe(false);
+        vi.stubGlobal('navigator', { serviceWorker: { controller: null } });
+        expect(await savedForOffline(storage())).toBe(false);
     });
 });

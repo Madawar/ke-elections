@@ -4,7 +4,8 @@
 import { createApp } from 'vue';
 import { registerSW } from 'virtual:pwa-register';
 import OfflineBanner from '@/components/OfflineBanner.vue';
-import { PAGES_CACHE, warmPages } from '@/lib/pwa/warmPages';
+import { listenForInstall } from '@/lib/pwa/install';
+import { PAGES_CACHE, warmData, warmPages } from '@/lib/pwa/warmPages';
 
 /** Resolves once the active worker has finished activating (which clears the pages cache). */
 async function whenActivated(): Promise<void> {
@@ -18,6 +19,7 @@ async function whenActivated(): Promise<void> {
 }
 
 export function initializePwa(): void {
+    listenForInstall();
     if (import.meta.env.DEV) {
         // A worker left over from a production build would keep serving its precached
         // boundaries while you work on them: remove it during `vp dev`.
@@ -30,7 +32,12 @@ export function initializePwa(): void {
             onRegisteredSW: () => {
                 void whenActivated()
                     .then(() => caches.open(PAGES_CACHE))
-                    .then((cache) => warmPages(cache, location.pathname))
+                    .then((cache) =>
+                        Promise.all([
+                            warmPages(cache, location.pathname),
+                            warmData((name) => caches.open(name)),
+                        ]),
+                    )
                     .catch(() => {});
             },
         });

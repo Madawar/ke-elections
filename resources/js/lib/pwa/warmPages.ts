@@ -38,3 +38,47 @@ export async function warmPages(
         }
     }
 }
+
+/**
+ * The figures and office holders, by the runtime cache that serves them (vite.config.ts). A first
+ * visit fetches them before the worker is in charge, so without this the app would open offline
+ * with a map and nothing to say about it.
+ */
+export const DATA_FILES: readonly { cache: string; url: string }[] = [
+    { cache: 'seats', url: '/data/seats.json' },
+    { cache: 'stats', url: '/data/stats.json' },
+];
+
+export async function warmData(
+    open: (cacheName: string) => Promise<PageCache>,
+    fetcher: Fetcher = (r) => fetch(r),
+): Promise<void> {
+    await Promise.all(
+        DATA_FILES.map(async ({ cache: name, url }) => {
+            try {
+                const cache = await open(name);
+                if (await cache.match(url)) return;
+                const response = await fetcher(
+                    new Request(url, { credentials: 'omit' }),
+                );
+                if (response.ok) await cache.put(url, response);
+            } catch {
+                // Offline, or no room: the next visit tries again.
+            }
+        }),
+    );
+}
+
+/** Everything the app needs to open with no connection is on this device. */
+export async function savedForOffline(
+    storage: Pick<CacheStorage, 'match'> | undefined = globalThis.caches,
+): Promise<boolean> {
+    if (!storage || !navigator.serviceWorker?.controller) return false;
+    const saved = await Promise.all([
+        storage.match('/', { cacheName: PAGES_CACHE }),
+        ...DATA_FILES.map(({ cache, url }) =>
+            storage.match(url, { cacheName: cache }),
+        ),
+    ]);
+    return saved.every(Boolean);
+}
