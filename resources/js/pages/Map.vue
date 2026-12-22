@@ -1,6 +1,11 @@
 <script setup lang="ts">
 import { Head, router } from '@inertiajs/vue3';
-import { useEventListener, useMediaQuery, useStorage } from '@vueuse/core';
+import {
+    useElementSize,
+    useEventListener,
+    useMediaQuery,
+    useStorage,
+} from '@vueuse/core';
 import { useAppearance } from '@/composables/useAppearance';
 import {
     computed,
@@ -14,7 +19,7 @@ import {
 import InPowerExport from '@/components/export/InPowerExport.vue';
 import LocatorExport from '@/components/export/LocatorExport.vue';
 import ShareViewDialog from '@/components/export/ShareViewDialog.vue';
-import AboutSheet from '@/components/map/AboutSheet.vue';
+import HandbookView from '@/components/handbook/HandbookView.vue';
 import BackButton from '@/components/map/BackButton.vue';
 import BottomSheet from '@/components/map/BottomSheet.vue';
 import LayersPanel from '@/components/map/LayersPanel.vue';
@@ -30,8 +35,10 @@ import OutsideHint, {
 } from '@/components/map/OutsideHint.vue';
 import SearchBox from '@/components/map/SearchBox.vue';
 import SeatChips from '@/components/map/SeatChips.vue';
-import UnitList from '@/components/map/UnitList.vue';
+import TabBar from '@/components/map/TabBar.vue';
 import UnitPanel from '@/components/map/UnitPanel.vue';
+import NumbersView from '@/components/numbers/NumbersView.vue';
+import PlacesView from '@/components/places/PlacesView.vue';
 import type { Picked } from '@/composables/useMap';
 import {
     LEVEL_NAME,
@@ -84,6 +91,7 @@ import { SEAT_COLOURS, THEMES } from '@/lib/map/theme';
 import { formatAsOf } from '@/lib/export/format';
 import { leadersCardView } from '@/lib/export/leadersCard';
 import { ballotsCardView } from '@/lib/export/ballotsCard';
+import { votersCardView } from '@/lib/export/votersCard';
 import { fiveSeatsCardView } from '@/lib/export/fiveSeatsCard';
 import { numbersCardView } from '@/lib/export/numbersCard';
 import { partyCardView } from '@/lib/export/partyCard';
@@ -113,14 +121,16 @@ import {
     settingsCount,
     toggleParty as toggledParties,
 } from '@/lib/legend';
+import { TAB_LABEL, type Tab, tabPageFrom, withTabPage } from '@/lib/tabs';
 import { type Unit, UnitIndex } from '@/lib/units';
 import {
     type StatKey,
     type StatsData,
     EMPTY_STATS,
     buildStatLegend,
+    STAT_KEYS,
     STAT_LABEL,
-    fmt,
+    formatMeasure,
     isStatKey,
     loadStats,
     statAvailable,
@@ -206,6 +216,18 @@ onMounted(async () => {
         if (!props.unit && scopeUnit)
             selectUnit(scopeUnit, { history: 'none', animate: false });
         focusHistory = createFocusHistory(historyPort, restoreFocus);
+        // A saved page standing in offline (lib/pwa/savedPage.ts) knows the place or the party but
+        // not its name: give the entry the page the server would have sent.
+        if (props.unit?.name === '' || props.party?.name === '')
+            historyPort.replace(
+                location.pathname + location.search,
+                focusOf(selection.value),
+                props.party
+                    ? { abbrev: props.party.abbrev, scope: linked ?? null }
+                    : undefined,
+            );
+        // `?view=numbers` (a link, a reload, or an installed app's shortcut) opens that section.
+        tab.value = tabPageFrom(location.pathname + location.search) ?? tab.value;
         // ... and opens that party's profile (one the data does not have shows the map).
         if (props.party) showParty(props.party.abbrev, linked);
         loadStats()
@@ -359,7 +381,7 @@ const colouring = computed<Colouring>(() => {
 /** The figure views that can be chosen: their data is in, and they mean something at this focus. */
 const statsHere = computed<StatKey[]>(() => {
     const fits = validSeatModes(focusOf(selection.value)?.level ?? null);
-    return (['population', 'voters'] as const).filter(
+    return STAT_KEYS.filter(
         (k) => statAvailable(stats.value, k) && fits.includes(k),
     );
 });
@@ -535,7 +557,22 @@ const announce = ref('');
 const isDesktop = useMediaQuery('(min-width: 768px)');
 const snap = ref<'peek' | 'half' | 'full'>('peek');
 const sheetHeight = ref(112);
-const view = ref<'unit' | 'layers' | 'about' | 'list'>('unit');
+// The section on screen, and what the map's own sheet shows: the place, or the map settings.
+const tab = ref<Tab>('map');
+const view = ref<'unit' | 'layers'>('unit');
+/** The section beside the map that is open, if any: it stays open when places are picked in it. */
+const openPage = computed(() => (tab.value === 'map' ? null : tab.value));
+// On a phone the tab bar takes the bottom of the screen; the sheet and the sections sit on it.
+const tabBarEl = ref<HTMLElement | null>(null);
+const { height: tabBarHeight } = useElementSize(
+    tabBarEl,
+    { width: 0, height: 56 },
+    { box: 'border-box' },
+);
+/** On a phone, nothing of the map is in reach: a section fills the screen, or the sheet does. */
+const mapCovered = computed(
+    () => !isDesktop.value && (openPage.value !== null || snap.value === 'full'),
+);
 // The legend is open by default on desktop, beside a focused unit too (the fit keeps the unit clear
 // of it); the person can collapse it to its chip. On a phone it starts as the chip.
 const legendOpen = ref(isDesktop.value);
@@ -608,13 +645,20 @@ function selectUnit(
         fit = true,
         animate = true,
         recentre = true,
+        stay = false,
     }: {
         history?: HistoryCause | 'none';
         fit?: boolean;
         animate?: boolean;
         recentre?: boolean;
+        /** Keep the open section (Numbers moving to another place) instead of going to the map. */
+        stay?: boolean;
     } = {},
 ) {
+    const sameUnit = unit === selection.value;
+    if (!stay) tab.value = 'map';
+    // A place opened afresh starts at its top; going back to one finds it where it was left.
+    if (history === 'user') sheetRef.value?.forgetScroll(scrollKeyOf(unit));
     outsideHint.value?.dismiss();
     onboarding.value?.dismissTip();
     overlayInfo.value = null;
@@ -648,9 +692,49 @@ function selectUnit(
     if (unit.l !== 'province') recordHistory(focusOf(unit), history);
     announce.value = announceSelection(unit, ancestors);
     document.title = `${unit.n} ${unit.l.charAt(0).toUpperCase()}${unit.l.slice(1)} — Kenya Electoral Map`;
-    if (!isDesktop.value && snap.value === 'peek') snap.value = 'half';
+    if (!isDesktop.value && snap.value === 'peek' && !sameUnit)
+        snap.value = 'half';
     // The first time the person picks a place (not a link or a step back), point at Share this view.
-    if (history === 'user') void onboarding.value?.showTip('unit');
+    if (history === 'user' && !stay) void onboarding.value?.showTip('unit');
+}
+
+// ---- sections ---------------------------------------------------------------------------
+const sheetRef = ref<InstanceType<typeof BottomSheet> | null>(null);
+/** What the sheet is showing, by name: each keeps its own scroll position. */
+const scrollKeyOf = (unit: Unit | null) =>
+    openPage.value === 'numbers'
+        ? `numbers ${unit ? unit.l + unit.c : 'kenya'}`
+        : (openPage.value ?? `map ${unit ? unit.l + unit.c : 'kenya'}`);
+const scrollKey = computed(() =>
+    tab.value === 'map' && view.value === 'layers'
+        ? 'layers'
+        : tab.value === 'map' && partyAbbrev.value
+          ? `party ${partyAbbrev.value}`
+          : scrollKeyOf(selection.value),
+);
+/** A tab was pressed. The one already open goes back to its top; the map's also opens its sheet. */
+function onTab(next: Tab) {
+    if (next === tab.value) {
+        if (next === 'map' && view.value === 'layers') view.value = 'unit';
+        else sheetRef.value?.scrollToTop();
+        return;
+    }
+    outsideHint.value?.dismiss();
+    onboarding.value?.dismissTip();
+    tab.value = next;
+    const focus = focusOf(selection.value);
+    if (next === 'map') focusHistory?.closePage(focus);
+    else focusHistory?.openPage(next, focus);
+}
+/** A place was picked inside Numbers: its charts, without leaving the section. */
+const pickInNumbers = (unit: Unit | null) =>
+    selectUnit(unit, { stay: true });
+/** "Show on the map" in Places or Numbers: colour the map by that figure, where the person is. */
+function showStatOnMap(stat: StatKey) {
+    onTab('map');
+    chooseMode(stat);
+    view.value = 'unit';
+    if (snap.value === 'full') snap.value = 'half';
 }
 
 // ---- party profile ------------------------------------------------------------------------
@@ -670,6 +754,7 @@ function showParty(abbrev: string, scope: PartyScope = null): boolean {
     if (!party) return false;
     const known = scope && index.value?.get(scope.level, scope.code);
     view.value = 'unit';
+    tab.value = 'map';
     partyAbbrev.value = party.abbrev;
     partyScope.value = known ? scope : null;
     document.title =
@@ -820,12 +905,25 @@ const onPick = (p: Picked) =>
 const onboarding = ref<InstanceType<typeof Onboarding> | null>(null);
 let tourTimer = 0;
 onBeforeUnmount(() => window.clearTimeout(tourTimer));
-// With no WebGL2 the list view replaces the map (it never becomes ready): the tour still runs,
-// without its map step, and the tips (which wait for the tour) are not blocked for good.
-watch(unsupported, (off) => {
-    if (off)
-        tourTimer = window.setTimeout(() => onboarding.value?.startTour(), 700);
-});
+// A first visit gets the tour once the map is up and the sheet has settled. With no WebGL2 the map
+// never is: the tour still runs, without its map step, and the tips (which wait for the tour) are
+// not blocked for good. It points at the map's controls, so on a phone it waits while a section
+// covers them (a link straight to the Numbers, say), and ends when the person opens one.
+const mapSettled = computed(() => !!mapRef.value?.ready || unsupported.value);
+const controlsShown = computed(() => isDesktop.value || !openPage.value);
+watch(
+    [mapSettled, controlsShown],
+    ([settled, shown]) => {
+        window.clearTimeout(tourTimer);
+        if (!shown) onboarding.value?.leave();
+        else if (settled)
+            tourTimer = window.setTimeout(
+                () => onboarding.value?.startTour(),
+                700,
+            );
+    },
+    { immediate: true },
+);
 // The part of the screen the panel covers, so the tour can point at the middle of what is left.
 const mapInset = computed(() =>
     isDesktop.value
@@ -839,8 +937,9 @@ async function prepareStep(id: string) {
     snap.value = 'half';
     await new Promise((r) => setTimeout(r, 300));
 }
-/** "Show tips again" in the About sheet: leave it, and start the tour over. */
+/** "Show tips again" in the Handbook: go to the map, and start the tour over. */
 function showTipsAgain() {
+    onTab('map');
     view.value = 'unit';
     outsideHint.value?.dismiss();
     void nextTick(() => onboarding.value?.restartTour());
@@ -850,8 +949,6 @@ function showTipsAgain() {
 watch(
     () => mapRef.value?.ready,
     (ready) => {
-        // A first visit gets the tour once the map is up and the sheet has settled.
-        if (ready) tourTimer = window.setTimeout(() => onboarding.value?.startTour(), 700);
         if (ready) {
             mapRef.value?.setShowSurroundings(showSurroundings.value);
             mapRef.value?.setFocus(focusOf(selection.value));
@@ -905,11 +1002,13 @@ const visit = (
     preserveScroll: true,
 });
 const historyPort: FocusHistoryPort = {
-    // A party's address carries its scope after the ?; the others are the path alone.
-    path: () =>
-        parsePartyPath(location.pathname)
+    // A party's address carries its scope after the ?, a section its name; the others are the path.
+    path: () => {
+        const page = tabPageFrom(location.pathname + location.search);
+        return parsePartyPath(location.pathname)
             ? location.pathname + location.search
-            : location.pathname,
+            : withTabPage(location.pathname, page);
+    },
     push: (url, focus, party) => router.push(visit(url, focus, party)),
     replace: (url, focus, party) => router.replace(visit(url, focus, party)),
     back: () => window.history.back(),
@@ -919,18 +1018,19 @@ function recordHistory(
     focus: FocusSelection | null,
     cause: HistoryCause | 'none',
 ) {
-    if (cause !== 'none') focusHistory?.record(focus, cause);
+    if (cause !== 'none') focusHistory?.record(focus, cause, openPage.value);
 }
 /** The browser went back or forward to one of our entries: show its focus and fit the camera to it. */
 function restoreFocus(
     focus: FocusSelection | null,
-    { fit, party, partyScope: scope }: RestoreOptions,
+    { fit, party, partyScope: scope, page }: RestoreOptions,
 ) {
     const unit = focus
         ? (index.value?.get(focus.level, focus.code) ?? null)
         : null;
+    tab.value = page ?? 'map';
     // Going back because of a zoom must not snap the camera away from where the person's fingers are.
-    selectUnit(unit, { history: 'none', fit, recentre: fit });
+    selectUnit(unit, { history: 'none', fit, recentre: fit, stay: true });
     // An entry for a party's profile shows it over the focus it was opened over.
     if (party) showParty(party, scope);
 }
@@ -1108,7 +1208,9 @@ function onHover(p: Picked | null, point: { x: number; y: number }) {
             ? statValues(stats.value, k, u.l).get(u.c)
             : undefined;
     const figure =
-        value === undefined ? '' : `. ${STAT_LABEL[k as StatKey]}: ${fmt(value)}`;
+        value === undefined
+            ? ''
+            : `. ${STAT_LABEL[k as StatKey]}: ${formatMeasure(k as StatKey, value)}`;
     tip.value = u
         ? {
               text: `${u.n} ${LEVEL_NAME[u.l]}${mca ? `. MCA: ${mca}` : ''}${figure}`,
@@ -1124,9 +1226,10 @@ const partyName = computed(() =>
         : null,
 );
 const title = computed(
-    () => partyName.value ?? (panelUnit.value ? panelUnit.value.n : 'Kenya'),
+    () => openPage.value === 'numbers' ? `${panelUnit.value?.n ?? 'Kenya'} in numbers` : openPage.value ? TAB_LABEL[openPage.value] : view.value === 'layers' ? 'Map settings' : partyName.value ?? (panelUnit.value ? panelUnit.value.n : 'Kenya'),
 );
 const subtitle = computed(() => {
+    if (openPage.value || view.value === 'layers') return null;
     if (partyName.value) return 'Political party';
     const u = panelUnit.value;
     if (!u) return '47 counties, 290 constituencies, 1,450 wards';
@@ -1138,9 +1241,9 @@ const subtitle = computed(() => {
         : LEVEL_NAME[u.l].replace(/^./, (c) => c.toUpperCase());
 });
 const headTitle = computed(() =>
-    props.party
+    props.party?.name
         ? `${props.party.name} (${props.party.abbrev})`
-        : props.unit
+        : props.unit?.name
         ? `${props.unit.name} ${props.unit.level.charAt(0).toUpperCase()}${props.unit.level.slice(1)}`
         : '',
 );
@@ -1242,6 +1345,18 @@ function shareView() {
     ]);
 }
 
+/** The Numbers section's card: the voters of the place it is on, as 100 people. */
+function shareNumbers() {
+    if (!stats.value) return;
+    sharedCards.value = shareCards([
+        votersCardView({
+            stats: stats.value,
+            unit: selection.value,
+            theme: theme.value,
+        }),
+    ]);
+}
+
 /**
  * The leaders card of the focused unit ("County leaders in <county>", "Leaders of <constituency>"),
  * or a ward's "Who represents" card.
@@ -1251,6 +1366,7 @@ function shareLeaders() {
 }
 
 const showView = (v: typeof view.value) => {
+    if (tab.value !== 'map') onTab('map');
     view.value = view.value === v ? 'unit' : v;
     if (!isDesktop.value && snap.value === 'peek') snap.value = 'half';
 };
@@ -1258,7 +1374,7 @@ const showView = (v: typeof view.value) => {
 
 <template>
     <Head :title="headTitle" />
-    <div class="km-app fixed inset-0 overflow-hidden">
+    <div class="km-app fixed overflow-hidden">
         <MapView
             v-if="manifest && index && !unsupported"
             ref="mapRef"
@@ -1274,7 +1390,7 @@ const showView = (v: typeof view.value) => {
             @hover="onHover"
             @unsupported="
                 unsupported = true;
-                view = 'list';
+                if (!selection) tab = 'places';
             "
             @user-move="autoCentre = false"
             @outside-click="onOutsideClick"
@@ -1290,6 +1406,7 @@ const showView = (v: typeof view.value) => {
 
         <!-- Search: top on phones, above the map to the right of the panel on desktop -->
         <div
+            v-show="isDesktop || !openPage"
             class="absolute top-3 right-3 left-3 z-20 flex gap-2 md:left-[400px] md:max-w-md"
         >
             <SearchBox
@@ -1303,7 +1420,7 @@ const showView = (v: typeof view.value) => {
             <button
                 type="button"
                 class="relative flex h-11 shrink-0 items-center gap-1.5 rounded-md border border-hairline bg-surface px-3 text-[15px] text-ink shadow-sm"
-                :aria-pressed="view === 'layers'"
+                :aria-pressed="tab === 'map' && view === 'layers'"
                 @click="showView('layers')"
             >
                 <svg viewBox="0 0 20 20" class="size-5" aria-hidden="true">
@@ -1315,7 +1432,7 @@ const showView = (v: typeof view.value) => {
                         stroke-linejoin="round"
                     />
                 </svg>
-                <span class="hidden sm:inline">Map</span>
+                <span class="sr-only sm:not-sr-only">Layers</span>
                 <span
                     v-if="activeSettings"
                     class="absolute -top-1.5 -right-1.5 flex size-5 items-center justify-center rounded-full bg-ink text-[11px] text-surface tabular-nums"
@@ -1327,7 +1444,7 @@ const showView = (v: typeof view.value) => {
         <!-- Seat chips: under the search bar on phones, beside it on wide desktops (2xl: seven chips). Hidden while the
              sheet is at full height, as the legend is. -->
         <div
-            v-if="!(snap === 'full' && !isDesktop)"
+            v-if="!mapCovered"
             class="pointer-events-none absolute top-[64px] right-3 left-3 z-20 md:left-[400px] 2xl:top-3 2xl:left-[864px]"
         >
             <SeatChips
@@ -1342,7 +1459,7 @@ const showView = (v: typeof view.value) => {
 
         <!-- Back button: under the search bar and the chips (beside them on wide desktops). -->
         <div
-            v-if="!(snap === 'full' && !isDesktop)"
+            v-if="!mapCovered"
             class="pointer-events-none absolute top-[116px] left-3 z-20 flex flex-col items-start gap-2 md:left-[400px] 2xl:top-[64px]"
         >
             <BackButton :parent="parentName" @step-up="stepBack" />
@@ -1351,7 +1468,7 @@ const showView = (v: typeof view.value) => {
         <!-- The hint: docked above the sheet on a phone (a card up top would cover the unit), beside
              the back button from md up. The right edge stays clear of the zoom controls. -->
         <div
-            v-if="!(snap === 'full' && !isDesktop)"
+            v-if="!mapCovered"
             data-testid="outside-hint-slot"
             class="pointer-events-none absolute right-[72px] left-3 z-20 md:top-[168px] md:right-auto md:left-[400px] 2xl:top-[116px]"
             :style="isDesktop ? undefined : { bottom: `${sheetHeight + 12}px` }"
@@ -1389,7 +1506,7 @@ const showView = (v: typeof view.value) => {
         </div>
 
         <div
-            v-if="legend && !(snap === 'full' && !isDesktop)"
+            v-if="legend && !mapCovered"
             data-onboarding="legend"
             class="absolute left-3 z-10 md:left-[396px]"
             :style="{ bottom: isDesktop ? '24px' : `${sheetHeight + 12}px` }"
@@ -1436,66 +1553,43 @@ const showView = (v: typeof view.value) => {
             {{ tip.text }}
         </div>
 
-        <BottomSheet v-model:snap="snap" @height="(h) => (sheetHeight = h)">
+        <BottomSheet
+            ref="sheetRef"
+            v-model:snap="snap"
+            :page="openPage !== null || unsupported"
+            :tab-bar="tabBarHeight"
+            :scroll-key="scrollKey"
+            @height="(h) => (sheetHeight = h)"
+        >
             <template #header>
-                <div class="flex items-start gap-2 pb-2">
+                <TabBar v-if="isDesktop" wide :tab="tab" @select="onTab" />
+                <div class="flex items-start gap-2">
                     <div class="min-w-0 flex-1">
                         <h1
-                            class="truncate text-[20px] leading-tight font-semibold text-ink"
+                            class="truncate leading-tight font-semibold text-ink"
+                            :class="openPage ? 'text-[24px]' : 'text-[20px]'"
                             style="font-variation-settings: 'wdth' 100"
                         >
-                            {{
-                                view === 'layers'
-                                    ? 'Map settings'
-                                    : view === 'about'
-                                      ? 'About this map'
-                                      : view === 'list'
-                                        ? 'All counties'
-                                        : title
-                            }}
+                            {{ title }}
                         </h1>
                         <p
-                            v-if="view === 'unit'"
+                            v-if="subtitle"
                             class="truncate text-[14px] text-muted-ink"
                         >
                             {{ subtitle }}
                         </p>
                     </div>
                     <button
-                        v-if="view !== 'unit'"
+                        v-if="!openPage && (view !== 'unit' || partyAbbrev)"
                         type="button"
-                        class="min-h-11 px-2 text-[14px] underline underline-offset-4"
-                        @click="view = 'unit'"
+                        class="-my-1 min-h-11 px-2 text-[14px] underline underline-offset-4"
+                        @click="view !== 'unit' ? (view = 'unit') : closeParty()"
                     >
                         Done
                     </button>
-                    <button
-                        v-else-if="partyAbbrev"
-                        type="button"
-                        class="min-h-11 px-2 text-[14px] underline underline-offset-4"
-                        @click="closeParty"
-                    >
-                        Done
-                    </button>
-                    <template v-else>
-                        <button
-                            type="button"
-                            class="min-h-11 px-2 text-[14px] text-muted-ink underline underline-offset-4"
-                            @click="showView('list')"
-                        >
-                            List
-                        </button>
-                        <button
-                            type="button"
-                            class="min-h-11 px-2 text-[14px] text-muted-ink underline underline-offset-4"
-                            @click="showView('about')"
-                        >
-                            About
-                        </button>
-                    </template>
                 </div>
                 <div
-                    v-if="overlayInfo"
+                    v-if="overlayInfo && !openPage"
                     class="mb-2 flex items-start gap-2 rounded-md border border-hairline px-3 py-2"
                 >
                     <div class="min-w-0 flex-1">
@@ -1514,17 +1608,43 @@ const showView = (v: typeof view.value) => {
                         Close
                     </button>
                 </div>
-                <p v-if="locateMessage" class="pb-2 text-[13px] text-muted-ink">
+                <p v-if="locateMessage && !openPage" class="pb-2 text-[13px] text-muted-ink">
                     {{ locateMessage }}
                 </p>
                 <p v-if="unsupported" class="pb-2 text-[13px] text-muted-ink">
-                    This device can't draw the map, so here is the list of every
-                    unit instead.
+                    This device can't draw the map. Every place is here
+                    instead, with its leaders and figures.
                 </p>
             </template>
 
+            <!-- Each section keeps its state (a filter, a chosen chart) while another is open. -->
+            <KeepAlive>
+                <PlacesView
+                    v-if="tab === 'places' && index"
+                    :index="index"
+                    :seats="seats"
+                    :stats="stats"
+                    :focus="focusOf(selection)"
+                    @pick="(u) => selectUnit(u)"
+                    @show-on-map="showStatOnMap"
+                />
+                <NumbersView
+                    v-else-if="tab === 'numbers' && index"
+                    :index="index"
+                    :stats="stats"
+                    :theme="theme"
+                    :unit="selection"
+                    @go="pickInNumbers"
+                    @show-on-map="showStatOnMap"
+                    @share="shareNumbers"
+                />
+                <HandbookView
+                    v-else-if="tab === 'handbook'"
+                    @show-tips="showTipsAgain"
+                />
+            </KeepAlive>
             <LayersPanel
-                v-if="view === 'layers'"
+                v-if="tab === 'map' && view === 'layers'"
                 :colour="colourKey"
                 :province-available="
                     validSeatModes(focusOf(selection)?.level ?? null).includes(
@@ -1539,13 +1659,7 @@ const showView = (v: typeof view.value) => {
                 :overlays="overlays"
                 :swatch-for="(o) => o.swatch?.(THEMES[theme])"
             />
-            <AboutSheet v-else-if="view === 'about'" @show-tips="showTipsAgain" />
-            <UnitList
-                v-else-if="view === 'list' && index"
-                :index="index"
-                @pick="(u) => selectUnit(u)"
-            />
-            <template v-else-if="index">
+            <template v-else-if="tab === 'map' && index">
                 <PartyPanel
                     v-if="partyAbbrev"
                     :seats="seats"
@@ -1572,6 +1686,7 @@ const showView = (v: typeof view.value) => {
                     @share="shareUnit"
                     @share-view="shareView"
                     @share-leaders="shareLeaders"
+                    @numbers="onTab('numbers')"
                 />
                 <NationalOverview
                     v-else
@@ -1585,6 +1700,9 @@ const showView = (v: typeof view.value) => {
                 />
             </template>
         </BottomSheet>
+        <div v-if="!isDesktop" ref="tabBarEl" class="absolute inset-x-0 bottom-0 z-30">
+            <TabBar :tab="tab" @select="onTab" />
+        </div>
 
         <LocatorExport
             v-if="exportUnit && index && manifest"

@@ -273,11 +273,17 @@ describe('the contextual tips are triggered by what the person does', () => {
             mount(Map, { props: { unit: null }, attachTo: document.body });
             await vi.waitFor(
                 () =>
-                    expect(document.querySelector('h1')?.textContent).toBe(
-                        'All counties',
-                    ),
+                    expect(
+                        document.querySelector('h1')?.textContent?.trim(),
+                    ).toBe('Places'),
                 { timeout: 3000 },
             );
+            // The list of places has the screen; the tour waits for the controls it points at.
+            await quiet();
+            expect(popover()).toBeNull();
+            document
+                .querySelector<HTMLElement>('[data-tab="map"]')!
+                .click();
             const text = await tipText();
             expect(text).toContain('1 of 5');
             expect(text).toContain('Find any county');

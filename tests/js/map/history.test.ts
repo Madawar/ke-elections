@@ -109,6 +109,91 @@ describe('focusFromPath', () => {
     });
 });
 
+describe('the sections beside the map', () => {
+    const county = { level: 'county', code: 47 } as const;
+    const ward = { level: 'ward', code: 1445 } as const;
+
+    it('reads the focus under a section’s address', () => {
+        expect(focusFromPath('/?view=places')).toBeNull();
+        expect(focusFromPath('/county/47?view=numbers')).toEqual(county);
+        expect(focusFromPath('/somewhere?view=numbers')).toBeUndefined();
+    });
+
+    it('opens as one entry, whichever sections are looked at, and the Map tab goes back', () => {
+        const f = fakePort('/county/47');
+        const restore = vi.fn();
+        const h = createFocusHistory(f.port, restore);
+        h.openPage('places', county);
+        h.openPage('numbers', county);
+        h.openPage('numbers', county);
+        expect(f.calls).toEqual([
+            'push /county/47?view=places',
+            'replace /county/47?view=numbers',
+        ]);
+        h.closePage(county);
+        expect(f.position()).toBe(0);
+        // The camera stays where it was: the person never left this place.
+        expect(restore).toHaveBeenCalledWith(county, { fit: false });
+        h.closePage(county);
+        expect(f.calls.filter((c) => c === 'back')).toHaveLength(1);
+    });
+
+    it('comes back to the section a place was picked in', () => {
+        const f = fakePort('/');
+        const restore = vi.fn();
+        const h = createFocusHistory(f.port, restore);
+        h.openPage('places', null);
+        h.record(ward, 'user');
+        expect(f.entries).toEqual(['/', '/?view=places', '/ward/1445']);
+        f.go(1);
+        expect(restore).toHaveBeenLastCalledWith(null, {
+            fit: true,
+            page: 'places',
+        });
+    });
+
+    it('walks through places inside a section, and the Map tab then shows the last one', () => {
+        const f = fakePort('/');
+        const restore = vi.fn();
+        const h = createFocusHistory(f.port, restore);
+        h.openPage('numbers', null);
+        h.record(county, 'user', 'numbers');
+        expect(f.entries).toEqual([
+            '/',
+            '/?view=numbers',
+            '/county/47?view=numbers',
+        ]);
+        h.closePage(county);
+        expect(f.entries[2]).toBe('/county/47');
+        f.go(1);
+        expect(restore).toHaveBeenLastCalledWith(null, {
+            fit: true,
+            page: 'numbers',
+        });
+    });
+
+    it('has the map under a section that was opened by its address', () => {
+        const f = fakePort('/?view=handbook');
+        const h = createFocusHistory(f.port, vi.fn());
+        h.closePage(null);
+        expect(f.calls).toEqual(['replace /']);
+    });
+
+    it('goes back to the party profile a section was opened over', () => {
+        const f = fakePort('/county/47');
+        const restore = vi.fn();
+        const h = createFocusHistory(f.port, restore);
+        h.openParty('UDA', county, null);
+        h.openPage('handbook', county);
+        h.closePage(county);
+        expect(restore).toHaveBeenLastCalledWith(county, {
+            fit: false,
+            party: 'uda',
+            partyScope: null,
+        });
+    });
+});
+
 describe('createFocusHistory', () => {
     let f: ReturnType<typeof fakePort>;
     const restore = vi.fn();

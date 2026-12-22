@@ -2,7 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import AboutSheet from '@/components/map/AboutSheet.vue';
+import AboutApp from '@/components/handbook/AboutApp.vue';
 import OutsideHint from '@/components/map/OutsideHint.vue';
 import Onboarding from '@/components/map/Onboarding.vue';
 import {
@@ -398,10 +398,10 @@ describe('the locate step’s promise', () => {
     });
 });
 
-describe('the About sheet help', () => {
+describe('the help in the Handbook', () => {
     it('lists how to use the map, the same six steps', () => {
-        const w = mount(AboutSheet);
-        expect(w.text()).toContain('How to use this map');
+        const w = mount(AboutApp);
+        expect(w.text()).toContain('How to use the map');
         const items = w.findAll('[data-help-step]');
         expect(items).toHaveLength(6);
         for (const [i, step] of TOUR_STEPS.entries())
@@ -409,7 +409,7 @@ describe('the About sheet help', () => {
         expect(items[4].text()).toContain(LOCATE_DETAIL);
     });
     it('asks for the tips again', async () => {
-        const w = mount(AboutSheet);
+        const w = mount(AboutApp);
         const b = w
             .findAll('button')
             .find((b) => b.text() === 'Show tips again');
