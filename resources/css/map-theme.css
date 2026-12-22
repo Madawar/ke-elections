@@ -38,7 +38,16 @@
     --km-hairline: #284555;
 }
 
+/* The app is one screen that never scrolls or bounces itself: only the panels in it do. */
+html:has(.km-app),
+html:has(.km-app) body {
+    overscroll-behavior: none;
+}
+
 .km-app {
+    /* Clear of a notch or rounded corners (the tab bar keeps clear of the home bar itself). */
+    inset: env(safe-area-inset-top) env(safe-area-inset-right) 0
+        env(safe-area-inset-left);
     font-family: var(--font-display);
     font-variation-settings: 'wdth' 92;
     color: var(--km-ink);

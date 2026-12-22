@@ -135,7 +135,7 @@ const areaLine = (u: SearchResult) =>
             type="search"
             autocomplete="off"
             placeholder="Search a place, person or party"
-            class="h-11 w-full rounded-md border border-hairline bg-surface px-3 text-[15px] text-ink shadow-sm outline-none placeholder:text-muted-ink focus:border-ink"
+            class="h-11 w-full rounded-md border border-hairline bg-surface px-3 text-[16px] text-ink shadow-sm outline-none placeholder:text-muted-ink focus:border-ink"
             role="combobox"
             :aria-expanded="open && rows.length > 0"
             aria-controls="unit-search-results"

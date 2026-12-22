@@ -68,6 +68,9 @@ export interface UseMapOptions {
 
 type Padding = { top: number; bottom: number; left: number; right: number };
 
+/** Zoomed out to within this much of the zoom that fits the focused unit, the camera centres it. */
+const SETTLE_MARGIN = 0.25;
+
 /** The label layers whose text and zoom range a restyle updates, not only their paint. */
 const SEAT_LABEL_LAYERS = new Set(['labels-mp', 'labels-ward-mca']);
 
@@ -277,18 +280,23 @@ export function useMap(
     }
 
     /**
-     * While a unit is focused, wheel and pinch zoom around the middle of the visible map (the map's
-     * padding moves that middle clear of the sheet or panel), so the unit stays put as it shrinks.
+     * Put a unit in the middle of the visible map (the map's padding keeps that middle clear of the
+     * sheet or panel) at the zoom the person is at: never zoom back in.
      */
-    function applyZoomAnchor() {
-        const m = map.value;
-        if (!m) return;
-        // enable() does nothing while a handler is already on, so switch it off first.
-        const options = focus ? { around: 'center' as const } : undefined;
-        m.scrollZoom.disable();
-        m.scrollZoom.enable(options);
-        m.touchZoomRotate.disable();
-        m.touchZoomRotate.enable(options);
+    function settleOn(sel: FocusSelection) {
+        const bounds = opts.boundsOf(sel.level, sel.code);
+        if (!bounds) return;
+        ownCamera((m) =>
+            m.easeTo(
+                centreOn(
+                    bounds,
+                    padding,
+                    m.getZoom(),
+                    window.matchMedia?.('(prefers-reduced-motion: reduce)')
+                        .matches,
+                ),
+            ),
+        );
     }
 
     /**
@@ -402,7 +410,6 @@ export function useMap(
         m.on('styleimagemissing', (e) => addStripeImage(m, e.id));
         m.on('load', () => {
             ready.value = true;
-            applyZoomAnchor();
             addOverlays();
             if (wantWards || pinnedLevel(opts.colouring.value.mode) === 'ward')
                 ensureWards();
@@ -428,26 +435,17 @@ export function useMap(
         m.on('zoomend', () => {
             if (ownMove || !focus) return;
             const next = stepUpFor(focus, m.getZoom(), fitZoomOf, opts.index);
-            if (next?.level === focus.level && next?.code === focus.code)
+            if (next?.level === focus.level && next?.code === focus.code) {
+                // Zooming follows the fingers or the pointer, so a closer look goes where it is
+                // pointed. Back out where the whole unit fits, it returns to the middle.
+                if (m.getZoom() <= fitZoomOf(focus) + SETTLE_MARGIN)
+                    settleOn(focus);
                 return;
+            }
             opts.onZoomOut?.(next);
-            // Centre the new unit at the zoom the person is at; never zoom back in. Stepping out to
-            // all of Kenya leaves the camera alone: they are mid zoom-out beside the unit they
-            // were viewing, and a jump to the middle of the country would be disorienting.
-            const bounds = next && opts.boundsOf(next.level, next.code);
-            if (bounds)
-                ownCamera((map) =>
-                    map.easeTo(
-                        centreOn(
-                            bounds,
-                            padding,
-                            map.getZoom(),
-                            window.matchMedia?.(
-                                '(prefers-reduced-motion: reduce)',
-                            ).matches,
-                        ),
-                    ),
-                );
+            // Stepping out to all of Kenya leaves the camera alone: they are mid zoom-out beside the
+            // unit they were viewing, and a jump to the middle of the country would be disorienting.
+            if (next) settleOn(next);
         });
         m.on('click', (e) => {
             for (const overlay of opts.overlays.value) {
@@ -528,7 +526,6 @@ export function useMap(
             // Tapping inside a constituency picks a ward, so its geometry is wanted, not just a ward's.
             if (sel?.level === 'ward' || sel?.level === 'constituency')
                 ensureWards();
-            applyZoomAnchor();
             restyle();
         },
         /** Keep the rest of the map faintly in view, in grey, instead of hiding it. */
