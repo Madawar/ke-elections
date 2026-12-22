@@ -1,13 +1,24 @@
 <script setup lang="ts">
-// "<unit> in numbers": registered voters for any unit (a ward's own, or its wards added up), and
-// the census for a county (KNBS publishes no census table for constituencies or wards). Every
-// figure is shown with its source and date.
+// "<unit> in numbers": registered voters for any unit (a ward's own, or its wards added up) with
+// the change since the register before, and the census for a county (KNBS publishes no census table
+// for constituencies or wards). Every figure is shown with its source and date; the charts are in
+// the Numbers tab, one press away.
 import { computed } from 'vue';
 import { formatAsOf } from '@/lib/export/format';
-import { STAT_SOURCE, type StatsData, fmt, unitFigures } from '@/lib/stats';
+import {
+    CENSUS_SOURCE,
+    type MeasureKey,
+    type StatsData,
+    fmt,
+    formatMeasure,
+    measureOf,
+    measureSource,
+    unitFigures,
+} from '@/lib/stats';
 import type { Unit } from '@/lib/units';
 
 const props = defineProps<{ unit: Unit; stats: StatsData }>();
+defineEmits<{ numbers: [] }>();
 
 const figures = computed(() =>
     props.unit.l === 'province'
@@ -16,16 +27,37 @@ const figures = computed(() =>
 );
 const voters = computed(() => figures.value?.voters ?? null);
 const census = computed(() => figures.value?.census ?? null);
+const registerYear = computed(
+    () => props.stats.voters?.as_of.slice(0, 4) ?? '',
+);
+const previousYear = computed(
+    () => props.stats.voters?.previous?.as_of.slice(0, 4) ?? '',
+);
+const measure = (key: MeasureKey) =>
+    props.unit.l === 'province'
+        ? null
+        : measureOf(props.stats, key, {
+              level: props.unit.l,
+              code: props.unit.c,
+          });
+/** "+274,911 (+11.4%)", or null with no earlier register to compare with. */
+const change = computed(() => {
+    const added = measure('added');
+    const growth = measure('growth');
+    return added === null || growth === null
+        ? null
+        : `${formatMeasure('added', added)} (${formatMeasure('growth', growth)})`;
+});
+const young = computed(() => measure('youth'));
 const votersNote = computed(() => {
-    const v = props.stats.voters;
-    if (!v) return '';
+    if (!props.stats.voters) return '';
     const summed =
         props.unit.l === 'ward' ? '' : ' The total adds up its wards.';
-    return `Source: ${STAT_SOURCE.voters}, as of ${formatAsOf(v.as_of)}.${summed}`;
+    return `${measureSource(props.stats, change.value ? 'growth' : 'voters')}${summed}`;
 });
 const censusNote = computed(() =>
     props.stats.census
-        ? `Source: ${STAT_SOURCE.population}, census night ${formatAsOf(props.stats.census.census_date)}. Households leave out people in institutions, hotels and travelling.`
+        ? `Source: ${CENSUS_SOURCE}, census night ${formatAsOf(props.stats.census.census_date)}. Households leave out people in institutions, hotels and travelling.`
         : '',
 );
 const decimal = (n: number) =>
@@ -42,14 +74,35 @@ const decimal = (n: number) =>
             v-if="voters !== null"
             class="grid grid-cols-[1fr_auto] gap-x-3 text-[14px]"
         >
-            <dt class="py-0.5">Registered voters, 2022</dt>
+            <dt class="py-0.5">Registered voters, {{ registerYear }}</dt>
             <dd data-figure="voters" class="py-0.5 text-right tabular-nums">
                 {{ fmt(voters) }}
             </dd>
+            <template v-if="change">
+                <dt class="py-0.5">Change since {{ previousYear }}</dt>
+                <dd data-figure="change" class="py-0.5 text-right tabular-nums">
+                    {{ change }}
+                </dd>
+            </template>
+            <template v-if="young !== null">
+                <dt class="py-0.5">Voters aged 18 to 35</dt>
+                <dd data-figure="youth" class="py-0.5 text-right tabular-nums">
+                    {{ formatMeasure('youth', young) }}
+                </dd>
+            </template>
         </dl>
-        <p v-if="voters !== null" class="mb-2 text-[12px] text-muted-ink">
+        <p v-if="voters !== null" class="text-[12px] text-muted-ink">
             {{ votersNote }}
         </p>
+        <button
+            v-if="voters !== null"
+            type="button"
+            data-open-numbers
+            class="mb-2 min-h-11 text-left text-[14px] underline underline-offset-4"
+            @click="$emit('numbers')"
+        >
+            See the charts for {{ unit.n }}
+        </button>
         <template v-if="census">
             <dl class="grid grid-cols-[1fr_auto] gap-x-3 text-[14px]">
                 <dt class="py-0.5">Population, 2019 census</dt>

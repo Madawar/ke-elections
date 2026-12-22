@@ -15,17 +15,25 @@ describe('validSeatModes', () => {
             );
     });
 
-    it('offers None, MP, MCA and registered voters inside a constituency', () => {
+    it('offers None, MP, MCA and the register’s figures inside a constituency', () => {
         expect(validSeatModes('constituency')).toEqual([
             'none',
             'mp',
             'mca',
             'voters',
+            'growth',
+            'youth',
         ]);
     });
 
-    it('offers None, MCA and registered voters inside a ward', () => {
-        expect(validSeatModes('ward')).toEqual(['none', 'mca', 'voters']);
+    it('offers None, MCA and the register’s figures inside a ward', () => {
+        expect(validSeatModes('ward')).toEqual([
+            'none',
+            'mca',
+            'voters',
+            'growth',
+            'youth',
+        ]);
     });
 
     it('offers the county-level census only for Kenya and a county', () => {
@@ -36,9 +44,10 @@ describe('validSeatModes', () => {
 });
 
 describe('modeForFocus with figures', () => {
-    it('keeps registered voters at every level', () => {
+    it('keeps the register’s figures at every level', () => {
         for (const level of [null, 'county', 'constituency', 'ward'] as const)
-            expect(modeForFocus(level, 'voters', {})).toBe('voters');
+            for (const stat of ['voters', 'growth', 'youth'] as const)
+                expect(modeForFocus(level, stat, {})).toBe(stat);
     });
 
     it('turns the census into registered voters inside a constituency', () => {

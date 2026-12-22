@@ -23,14 +23,14 @@ export const rememberLevel = bucket;
 const isSeat = (mode: ColourKey): mode is SeatMode => isSeatMode(mode);
 
 /**
- * The mode shows at this focus level: its seats are held at that level or finer. Registered voters
- * show at every level (inside a unit, by the units one level down); the census is county-level, so
- * it shows like a Governor.
+ * The mode shows at this focus level: its seats are held at that level or finer. The register is
+ * per ward, so its figures show at every level (inside a unit, by the units one level down); the
+ * census is county-level, so it shows like a Governor.
  */
 function isValid(level: FocusLevel, mode: ColourKey): boolean {
     const depth = DEPTH[bucket(level)];
     if (isSeat(mode)) return DEPTH[seatModeLevel(mode)] >= depth;
-    if (mode === 'voters') return true;
+    if (isStatKey(mode) && mode !== 'population') return true;
     return mode === 'none' || depth === 0;
 }
 
@@ -45,6 +45,8 @@ const ALL: ColourKey[] = [
     'county_seats',
     'population',
     'voters',
+    'growth',
+    'youth',
 ];
 
 /** Every mode that makes sense with this focus. */

@@ -61,6 +61,40 @@ describe('UnitFigures', () => {
         expect(w.text()).not.toContain('adds up its wards');
     });
 
+    it('shows the change since the register before, and the share aged 18 to 35', async () => {
+        const w = mount(UnitFigures, {
+            props: {
+                unit: unit('county', 47, 'Nairobi City'),
+                stats: {
+                    census: null,
+                    voters: {
+                        ...STATS.voters!,
+                        as_of: '2026-12-08',
+                        counties: { '47': 2690221 },
+                        groups: {
+                            wards: {},
+                            constituencies: {},
+                            counties: {
+                                '47': [527698, 501462, 308, 910336, 750384, 33],
+                            },
+                            kenya: [0, 0, 0, 0, 0, 0],
+                        },
+                        previous: STATS.voters!,
+                    },
+                },
+            },
+        });
+        expect(w.text()).toContain('Registered voters, 2026');
+        expect(w.find('[data-figure="change"]').text()).toBe(
+            '+274,911 (+11.4%)',
+        );
+        expect(w.text()).toContain('Change since 2022');
+        expect(w.find('[data-figure="youth"]').text()).toBe('38.3%');
+        expect(w.text()).toContain('moved from one place to another');
+        await w.find('[data-open-numbers]').trigger('click');
+        expect(w.emitted('numbers')).toHaveLength(1);
+    });
+
     it('shows nothing before the figures load', () => {
         const w = mount(UnitFigures, {
             props: {

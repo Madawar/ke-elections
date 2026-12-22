@@ -46,6 +46,8 @@ const emit = defineEmits<{
     shareView: [];
     /** "Share leaders" beside "Who represents": the unit's leaders card. */
     shareLeaders: [];
+    /** "See the charts": the Numbers section for this unit. */
+    numbers: [];
     'update:showSurroundings': [on: boolean];
 }>();
 
@@ -436,7 +438,12 @@ const sourceHost = (url: string) => {
             </p>
         </div>
 
-        <UnitFigures v-if="stats" :unit="unit" :stats="stats" />
+        <UnitFigures
+            v-if="stats"
+            :unit="unit"
+            :stats="stats"
+            @numbers="$emit('numbers')"
+        />
 
         <section v-if="towns.length">
             <h3 class="mb-1 text-[15px] font-semibold">Towns</h3>

@@ -3,7 +3,7 @@
 // on the map (SeatChips), which share this panel's colour state.
 import type { ColourKey } from '@/lib/map/colouring';
 import type { MapOverlay } from '@/lib/map/overlays';
-import { STAT_LABEL, type StatKey } from '@/lib/stats';
+import { STAT_KEYS, STAT_LABEL, type StatKey } from '@/lib/stats';
 
 withDefaults(
     defineProps<{
@@ -17,14 +17,23 @@ withDefaults(
     { provinceAvailable: true, statsAvailable: () => [] },
 );
 /** What each figure view colours, under its name. */
+const INSIDE = 'Counties, or the units inside the one you picked,';
 const STAT_NOTE: Record<StatKey, { on: string; off: string }> = {
+    voters: {
+        on: `${INSIDE} by registered voters (IEBC)`,
+        off: 'Not loaded yet',
+    },
+    growth: {
+        on: `${INSIDE} by how the register changed since 2022 (IEBC)`,
+        off: 'Not loaded yet',
+    },
+    youth: {
+        on: `${INSIDE} by the share of voters aged 18 to 35 (IEBC)`,
+        off: 'Not loaded yet',
+    },
     population: {
         on: 'Each county by its people, 2019 census (KNBS)',
         off: 'The census is by county: available for Kenya and counties',
-    },
-    voters: {
-        on: 'Counties, or the units inside the one you picked, by registered voters, 2022 (IEBC)',
-        off: 'Not loaded yet',
     },
 };
 // Only the former-province tint is switched here; every seat colouring is a chip on the map.
@@ -125,7 +134,7 @@ const toggle = (list: string[], v: string) =>
                 Colour by numbers
             </legend>
             <label
-                v-for="k in ['population', 'voters'] as const"
+                v-for="k in STAT_KEYS"
                 :key="k"
                 class="flex min-h-11 items-center gap-3"
                 :class="statsAvailable.includes(k) ? 'cursor-pointer' : ''"
