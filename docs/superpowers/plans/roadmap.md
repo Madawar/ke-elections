@@ -128,7 +128,8 @@ a feature finishes.
        division, location and sub-location), so the census stays county-level.
      - The 2022 register's "as of" is 23 June 2022, the date IEBC produced the PDFs (metadata).
      - Central Imenti's ward changes since 2022 (from -46.5% to +78.9%) are in IEBC's own two
-       PDFs and look like wards swapped in one of them; see `data/sources/README.md`.
+       PDFs and look like registration centres filed under another ward; see
+       `data/sources/README.md`.
    - **Left:**
      - Unit areas for constituencies and wards (no official table found yet).
      - Pocketbook cards per level (the 100 voters card is one).
