@@ -1,9 +1,8 @@
 # Roadmap and open decisions
 
-Last updated 2026-11-27, when v0.4.0 (`feature/share-formats`, the first four share formats) was
-released. This is
-the committed record of what comes next. Local execution ledgers are gitignored and deleted when
-a feature finishes.
+Last updated 2026-12-22, when v0.5.0 (the census, the voter registers, the Places, Numbers and
+Handbook sections, and offline use) was released. This is the committed record of what comes next.
+Local execution ledgers are gitignored and deleted when a feature finishes.
 
 ## Done on develop
 - **Phase 1 data and map:** boundaries, units, the 2022 office holders, the map, the PWA and share
@@ -78,7 +77,8 @@ a feature finishes.
    - Draft content, for the **owner to review before the build**, is in
      `docs/research/voter-guide/` (`guide-en.md`, `slides-en.md`, `facts.csv`: 128 facts, 118
      verified, 7 partial, 3 unverified).
-   - **Built as the Handbook section (2026-12-22), its words waiting for the owner's review:**
+   - **Built as the Handbook section and released in v0.5.0, its words still waiting for the
+     owner's review:**
      `resources/js/lib/handbook.ts`. Only verified facts are in it. Left out as partial or
      unverified: SMS to 70000, the day registration closes, the name KIEMS, the number of
      marginalised-group seats, when governors are sworn in, the 10 May 2027 by-election cut-off
@@ -104,7 +104,7 @@ a feature finishes.
        then tap again to go deeper."
      - Tests: unit-test `tapTarget(focus, featuresUnderPoint)` for each case.
 4. **Pocketbook data.**
-   - **Done on `claude/busy-clarke-ub28pe` (2026-11-30), waiting for the owner's review:**
+   - **Done, released in v0.5.0:**
      - KNBS 2019 census per county (population by sex, households, average household size,
        land area, density) from Volume I Tables 2.2–2.4, and IEBC 2022 registered voters per
        ward, which add up exactly to IEBC's constituency, county and national totals.
@@ -114,7 +114,7 @@ a feature finishes.
        inside the focus) colour views, under "Colour by numbers" in the map settings, with a
        stepped key, its source and date, and the figure in the hover tooltip.
      - "<unit> in numbers" in the unit panel: voters for every unit, the census for counties.
-   - **Added on the same branch (2026-12-22), waiting for the owner's review:**
+   - **Also in v0.5.0:**
      - IEBC's register as at 8 December 2026 per ward, by sex and age band, beside 2022's;
        `scripts/data/extract-register-2026.mjs` makes and checks the CSV. It is interim: import the
        next one the same way after registration ends on 9 February 2027, and the certified one
@@ -163,7 +163,8 @@ a feature finishes.
        codes. That's about 1 day of checking, for 399 of 416 rows matched. There's no licence to
        reuse its numbers, and no attendance data exists to show.
 5. **Numeric-view infographics:** the Numbers section and its 100 voters card are done. A top-10
-   bar chart and a census card to share are left.
+   bar chart and a census card to share are left. In the story size of the voters card the group
+   labels are smaller than the voter counts under them: fix in `votersLayout.ts`.
 6. **Animated video export.** Plan: `2026-11-26-social-export.md`, Task 2. The spike proved:
    - **Use WebCodecs `VideoEncoder`** (H.264 `avc1.640028`, 1080×1920, 30 fps, timestamps from
      the frame index, a faststart MP4). It gave exactly 210 frames, 7.0 s and 2.1 MB with sharp
