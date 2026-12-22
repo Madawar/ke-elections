@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0, 22 December 2026
 
 ### Four sections
 - **Map, Places, Numbers and Handbook** are a bar along the bottom of a phone, and a row at the top
@@ -15,15 +15,20 @@
   on and after election day, each part with its sources. The "About" page is at the end of it.
 
 ### Data
+- **KNBS 2019 census for every county:** people by sex, households, average household size, land area
+  and people per square kilometre. KNBS publishes no figures by constituency or ward.
+- **IEBC's 2022 register** for every ward, adding up to its constituency, county and national totals.
 - **IEBC's register of 8 December 2026** for every ward, by sex and age band, beside the 2022 one:
   25,425,975 voters in wards, 15.0% more than in 2022. It is an interim register.
-- **New map colourings:** the change in registered voters, and the share aged 18 to 35.
+- **New map colourings:** population, registered voters, the change in voters since 2022, and the
+  share of voters aged 18 to 35.
 
 ### Scrolling and zooming
 - **The sheet on a phone** can be read at half height (its content did not scroll there before),
   moves with the finger from anywhere on it, goes where it is flicked, and finds each place where
   it was left scrolled.
-- **Zooming** stays under the fingers or the pointer. Zooming back out puts the place in the middle.
+- **Zooming** stays under the fingers or the pointer. Zooming back out until the whole
+  place fits puts it in the middle.
 
 ### Offline
 - **One visit is enough:** the map, every place, its leaders and figures, and the handbook then open
