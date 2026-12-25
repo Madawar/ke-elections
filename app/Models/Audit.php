@@ -30,6 +30,13 @@ class Audit extends Model
         'nomination' => Nomination::class,
         'census_county' => CensusCounty::class,
         'registered_voters' => RegisteredVoters::class,
+        'presidential_votes' => PresidentialVotes::class,
+        'presidential_turnout' => PresidentialTurnout::class,
+        'past_winner' => PastWinner::class,
+        'candidate_counts' => CandidateCount::class,
+        'alliance' => Alliance::class,
+        'alliance_member' => AllianceMember::class,
+        'alliance_event' => AllianceEvent::class,
     ];
 
     protected $guarded = ['id'];

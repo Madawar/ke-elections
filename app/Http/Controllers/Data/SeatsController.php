@@ -46,7 +46,7 @@ class SeatsController
 
         $holders = [];
         /** @var array<string, array<string, int>> $bySeat seat => party => count */
-        $bySeat = array_fill_keys(Seat::values(), []);
+        $bySeat = array_fill_keys(array_diff(Seat::values(), [Seat::President->value]), []);
         foreach ($current as $h) {
             $party = $h->party_id === null ? Party::INDEPENDENT : $abbrevById[$h->party_id];
             $holders[] = [

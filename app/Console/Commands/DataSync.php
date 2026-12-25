@@ -2,12 +2,9 @@
 
 namespace App\Console\Commands;
 
-use App\Imports\CensusImporter;
-use App\Imports\HoldersImporter;
 use App\Imports\Importer;
+use App\Imports\Importers;
 use App\Imports\ImportReport;
-use App\Imports\PartiesImporter;
-use App\Imports\VotersImporter;
 use App\Models\ImportBatch;
 use Database\Seeders\UnitsSeeder;
 use DateTimeInterface;
@@ -34,6 +31,14 @@ class DataSync extends Command implements Isolatable
         ['census', 'data/sources/stats/census_2019_county.csv'],
         ['voters', 'data/sources/stats/registered_voters_2022_ward.csv'],
         ['voters', 'data/sources/stats/registered_voters_2026_ward.csv'],
+        ['presidential', 'data/sources/elections/presidential_county.csv'],
+        ['turnout', 'data/sources/elections/presidential_turnout.csv'],
+        ['winners', 'data/sources/elections/past_winners.csv'],
+        ['candidate_counts', 'data/sources/elections/candidate_counts.csv'],
+        ['alliances', 'data/sources/elections/alliances.csv'],
+        ['alliance_members', 'data/sources/elections/alliance_members.csv'],
+        ['alliance_events', 'data/sources/elections/alliance_events.csv'],
+        ['nominations', 'data/sources/elections/nominations_2027.csv'],
     ];
 
     protected $signature = 'data:sync';
@@ -105,13 +110,7 @@ class DataSync extends Command implements Isolatable
 
     private function importer(string $kind): Importer
     {
-        return match ($kind) {
-            'parties' => new PartiesImporter,
-            'holders' => new HoldersImporter,
-            'census' => new CensusImporter,
-            'voters' => new VotersImporter,
-            default => throw new RuntimeException("Unknown kind '{$kind}'"),
-        };
+        return Importers::for($kind) ?? throw new RuntimeException("Unknown kind '{$kind}'");
     }
 
     private function refused(string $kind, string $file, ImportReport $report): int

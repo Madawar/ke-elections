@@ -40,7 +40,7 @@ test('loads every data file once, then only what changed', function () {
     CensusCounty::query()->where('county_code', 47)->update(['population' => 1]);
     expect(Artisan::call('data:sync'))->toBe(0);
     expect(Artisan::output())->toContain('census_2019_county.csv: 0 created, 1 updated, 46 unchanged.')
-        ->toContain('6 of 7 data files had not changed.');
+        ->toContain((count(DataSync::FILES) - 1).' of '.count(DataSync::FILES).' data files had not changed.');
     expect(CensusCounty::query()->where('county_code', 47)->value('population'))->toBe(4397073);
 
     // A change to the party colours, which are in a file of their own.
