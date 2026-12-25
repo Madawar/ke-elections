@@ -47,6 +47,8 @@ export async function warmPages(
 export const DATA_FILES: readonly { cache: string; url: string }[] = [
     { cache: 'seats', url: '/data/seats.json' },
     { cache: 'stats', url: '/data/stats.json' },
+    { cache: 'elections', url: '/data/elections.json' },
+    { cache: 'nominations', url: '/data/nominations.json' },
 ];
 
 export async function warmData(

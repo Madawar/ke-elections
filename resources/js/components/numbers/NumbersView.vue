@@ -19,6 +19,7 @@ import {
     voterGroups,
 } from '@/lib/stats';
 import type { Unit, UnitIndex } from '@/lib/units';
+import PlaceTrail from '@/components/places/PlaceTrail.vue';
 import SourceNote from '@/components/sources/SourceNote.vue';
 import CensusFigures from './CensusFigures.vue';
 import CompareStrip from './CompareStrip.vue';
@@ -42,19 +43,6 @@ const emit = defineEmits<{
 
 const place = computed(() => placeOf(props.unit));
 const name = computed(() => (place.value ? props.unit!.n : 'Kenya'));
-/** "Kenya", "Nairobi City", … down to the place above this one. */
-const above = computed<{ name: string; unit: Unit | null }[]>(() => {
-    const unit = props.unit;
-    if (!unit) return [];
-    return [
-        { name: 'Kenya', unit: null },
-        ...props.index
-            .ancestors(unit.l, unit.c)
-            .filter((a) => a.l !== 'province')
-            .reverse()
-            .map((a) => ({ name: a.n, unit: a })),
-    ];
-});
 
 const register = computed(() => props.stats.voters);
 const voters = computed(() => measureOf(props.stats, 'voters', place.value));
@@ -144,31 +132,7 @@ const compareSource = computed(() => [
 
 <template>
     <div class="text-ink">
-        <nav
-            v-if="above.length"
-            aria-label="Up to a wider place"
-            class="-mt-1 mb-1 flex flex-wrap items-center text-[15px]"
-        >
-            <template v-for="(a, i) in above" :key="a.name">
-                <span v-if="i" class="px-1 text-muted-ink" aria-hidden="true"
-                    >/</span
-                >
-                <button
-                    type="button"
-                    class="min-h-11 pr-1 underline underline-offset-4"
-                    @click="emit('go', a.unit)"
-                >
-                    {{ a.name }}
-                </button>
-            </template>
-            <span class="px-1 text-muted-ink" aria-hidden="true">/</span>
-            <span class="font-medium"
-                >{{ name }}
-                <span class="text-muted-ink">{{
-                    unit && unit.l !== 'province' ? LEVEL_NAME[unit.l] : ''
-                }}</span></span
-            >
-        </nav>
+        <PlaceTrail :index="index" :unit="unit" @go="(u) => emit('go', u)" />
 
         <p v-if="!headline" class="py-6 text-[15px]">
             The figures have not loaded. Connect to the internet and open this

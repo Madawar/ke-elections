@@ -37,6 +37,7 @@ import SearchBox from '@/components/map/SearchBox.vue';
 import SeatChips from '@/components/map/SeatChips.vue';
 import TabBar from '@/components/map/TabBar.vue';
 import UnitPanel from '@/components/map/UnitPanel.vue';
+import ElectionsView from '@/components/elections/ElectionsView.vue';
 import NumbersView from '@/components/numbers/NumbersView.vue';
 import SourcesView from '@/components/sources/SourcesView.vue';
 import PlacesView from '@/components/places/PlacesView.vue';
@@ -710,10 +711,20 @@ function selectUnit(
 
 // ---- sections ---------------------------------------------------------------------------
 const sheetRef = ref<InstanceType<typeof BottomSheet> | null>(null);
+/** The pages that show the place on the map: each place has its own scroll position there. */
+const BY_PLACE: readonly View[] = ['numbers', 'elections', 'votes'];
+/** Which page of the Elections section is open, if one is. */
+const electionsPage = computed(() =>
+    tab.value === 'elections' ||
+    tab.value === 'votes' ||
+    tab.value === 'alliances'
+        ? tab.value
+        : null,
+);
 /** What the sheet is showing, by name: each keeps its own scroll position. */
 const scrollKeyOf = (unit: Unit | null) =>
-    openPage.value === 'numbers'
-        ? `numbers ${unit ? unit.l + unit.c : 'kenya'}`
+    openPage.value && BY_PLACE.includes(openPage.value)
+        ? `${openPage.value} ${unit ? unit.l + unit.c : 'kenya'}`
         : (openPage.value ?? `map ${unit ? unit.l + unit.c : 'kenya'}`);
 const scrollKey = computed(() =>
     tab.value === 'map' && view.value === 'layers'
@@ -736,7 +747,7 @@ function onTab(next: View) {
     if (next === 'map') focusHistory?.closePage(focus);
     else focusHistory?.openPage(next, focus);
 }
-/** A place was picked inside Numbers: its charts, without leaving the section. */
+/** A place was picked inside Numbers or Elections: its figures, without leaving the section. */
 const pickInNumbers = (unit: Unit | null) =>
     selectUnit(unit, { stay: true });
 /** "Show on the map" in Places or Numbers: colour the map by that figure, where the person is. */
@@ -1666,6 +1677,18 @@ const showView = (v: typeof view.value) => {
                     @share="shareNumbers"
                     @sources="onTab('sources')"
                 />
+                <ElectionsView
+                    v-else-if="electionsPage && index && manifest"
+                    :page="electionsPage"
+                    :index="index"
+                    :seats="seats"
+                    :theme="theme"
+                    :unit="selection"
+                    :outlines-url="fileUrl(manifest, 'county-outlines.json')"
+                    @page="onTab"
+                    @go="pickInNumbers"
+                    @places="onTab('places')"
+                />
                 <HandbookView
                     v-else-if="tab === 'handbook'"
                     @show-tips="showTipsAgain"
@@ -1722,6 +1745,7 @@ const showView = (v: typeof view.value) => {
                     @share-view="shareView"
                     @share-leaders="shareLeaders"
                     @numbers="onTab('numbers')"
+                    @votes="onTab('votes')"
                 />
                 <NationalOverview
                     v-else

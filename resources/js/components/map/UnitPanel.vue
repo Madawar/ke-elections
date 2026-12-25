@@ -48,6 +48,8 @@ const emit = defineEmits<{
     shareLeaders: [];
     /** "See the charts": the Numbers section for this unit. */
     numbers: [];
+    /** "How it voted before": the past votes of this unit. */
+    votes: [];
     'update:showSurroundings': [on: boolean];
 }>();
 
@@ -418,6 +420,7 @@ const sourceHost = (url: string) => {
             :unit="unit"
             :stats="stats"
             @numbers="$emit('numbers')"
+            @votes="$emit('votes')"
         />
 
         <section v-if="towns.length">

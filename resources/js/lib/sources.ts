@@ -34,6 +34,9 @@ export interface SourceGroup {
 const iebc = (file: string) =>
     `https://www.iebc.or.ke/uploads/resources/${file}.pdf`;
 
+const ELECTION_DATA_2013 =
+    'https://www.iebc.or.ke/docs/4TH%20MARCH%202013%20GENERAL%20ELECTION%20DATA.pdf';
+
 export function sourceGroups(
     stats: StatsData | null,
     seats: SeatsData,
@@ -134,6 +137,96 @@ export function sourceGroups(
                         {
                             title: 'Fully registered political parties, November 2026',
                             url: 'https://orpp.or.ke/wp-content/uploads/2025/08/Fully-registered-political-parties-November-2026.pdf',
+                        },
+                    ],
+                },
+            ],
+        },
+        {
+            title: 'Elections and alliances',
+            sources: [
+                {
+                    id: 'presidential',
+                    title: 'Presidential results by county, 2013 to 2022',
+                    publisher: 'IEBC',
+                    about: 'Every candidate’s votes in every county, at the four elections since 2013. Kenya’s totals are the ones IEBC declared; its county tables add up to slightly different numbers in some years.',
+                    links: [
+                        {
+                            title: '2013 general election data',
+                            url: ELECTION_DATA_2013,
+                        },
+                        {
+                            title: 'Declaration of 11 August 2017',
+                            url: iebc('m3f8arLNjp'),
+                        },
+                        {
+                            title: 'Data report of the 2017 elections, with the repeat of October',
+                            url: iebc('siEABKREDq'),
+                        },
+                        {
+                            title: 'Declaration of 15 August 2022',
+                            url: iebc('QLTlLJx0Vr'),
+                        },
+                    ],
+                },
+                {
+                    id: 'past-winners',
+                    title: 'Who won each seat in 2013 and 2017',
+                    publisher: 'IEBC, in the Kenya Gazette',
+                    about: 'The winners as first declared, before any petition or by-election. In a few wards the 2013 name could not be confirmed, and the app says so.',
+                    links: [
+                        {
+                            title: 'Winners of 2013, in IEBC’s election data',
+                            url: ELECTION_DATA_2013,
+                        },
+                        {
+                            title: 'Governors, senators and Woman Reps, 18 August 2017',
+                            url: iebc('5u4mB7KjYD'),
+                        },
+                        {
+                            title: 'MPs and MCAs, 22 August 2017',
+                            url: iebc('QtsJ82ENhg'),
+                        },
+                    ],
+                },
+                {
+                    id: 'alliances',
+                    title: 'Party alliances',
+                    publisher:
+                        'Registrar of Political Parties, election observers and newsrooms',
+                    about: 'A party is put in an alliance only where the Registrar, election observers, IFES or two separate reports say so. Each agreement and event on the page links to its own.',
+                    links: [
+                        {
+                            title: 'Status of coalitions at 25 February 2025',
+                            url: 'https://orpp.or.ke/wp-content/uploads/2025/02/0000376484-01_OFFICE-OF-THE-REGISTRAR-OF-POLITICAL-PARTIES-ORPP.pdf',
+                        },
+                        {
+                            title: 'EU observers’ final report, 2017',
+                            url: 'https://eeas.europa.eu/sites/eeas/files/eu_eom_kenya_2017_final_report.pdf',
+                        },
+                        {
+                            title: 'EU observers’ final report, 2013',
+                            url: 'https://www.eods.eu/library/FR%20KENYA%2029.05.2013_en.pdf',
+                        },
+                    ],
+                },
+                {
+                    id: 'candidates',
+                    title: 'How many people stood for each seat',
+                    publisher: 'IEBC',
+                    about: 'Candidates cleared to stand in 2013, 2017 and 2022, and how many of them had no party. IEBC’s own tables differ by a few candidates.',
+                    links: [
+                        {
+                            title: 'Annual report 2012–13',
+                            url: iebc('bvFbkopWOj'),
+                        },
+                        {
+                            title: 'Evaluation report 2017',
+                            url: iebc('V9UUoGqVBK'),
+                        },
+                        {
+                            title: 'Evaluation report 2022',
+                            url: iebc('pabjKTV6Xa'),
                         },
                     ],
                 },

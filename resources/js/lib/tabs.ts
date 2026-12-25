@@ -2,23 +2,39 @@
 // address (`?view=places`), so the phone's back gesture leaves them and an installed app's
 // shortcuts can open them. A page may sit under another section's tab: Sources is part of the
 // Handbook, with an address of its own to link to.
-export const TABS = ['map', 'places', 'numbers', 'handbook'] as const;
+export const TABS = [
+    'map',
+    'places',
+    'elections',
+    'numbers',
+    'handbook',
+] as const;
 export type Tab = (typeof TABS)[number];
 
 export const TAB_LABEL: Record<Tab, string> = {
     map: 'Map',
     places: 'Places',
+    elections: 'Elections',
     numbers: 'Numbers',
     handbook: 'Handbook',
 };
 
+interface Page {
+    tab: Tab;
+    title: string;
+    /** Opened by a link inside another page: a step of its own, so Back returns to that page. */
+    step?: true;
+}
 /** The pages an address can name: the tab each is under, and its title. */
 const PAGES = {
     places: { tab: 'places', title: 'Places' },
+    elections: { tab: 'elections', title: 'The 2027 election' },
+    votes: { tab: 'elections', title: 'Past votes' },
+    alliances: { tab: 'elections', title: 'Party alliances' },
     numbers: { tab: 'numbers', title: 'Numbers' },
     handbook: { tab: 'handbook', title: 'Handbook' },
-    sources: { tab: 'handbook', title: 'Sources' },
-} as const satisfies Record<string, { tab: Tab; title: string }>;
+    sources: { tab: 'handbook', title: 'Sources', step: true },
+} as const satisfies Record<string, Page>;
 export type TabPage = keyof typeof PAGES;
 /** What the screen shows: the map, or a page beside it. */
 export type View = 'map' | TabPage;
@@ -26,8 +42,8 @@ export type View = 'map' | TabPage;
 export const pageTitle = (page: TabPage): string => PAGES[page].title;
 export const tabOf = (view: View): Tab =>
     view === 'map' ? 'map' : PAGES[view].tab;
-/** A page under another's tab: opening it is a step of its own, so Back returns to what linked it. */
-export const isSubPage = (page: TabPage): boolean => PAGES[page].tab !== page;
+/** A page a link opened: a step of its own, so Back returns to what linked it. */
+export const isStep = (page: TabPage): boolean => 'step' in PAGES[page];
 
 const isPage = (v: string | null): v is TabPage =>
     v !== null && Object.hasOwn(PAGES, v);

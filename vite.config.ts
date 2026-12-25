@@ -227,6 +227,29 @@ export default defineConfig({
                         },
                     },
                     {
+                        // Past elections change only when a correction is imported.
+                        urlPattern: ({ url }) =>
+                            url.pathname === '/data/elections.json',
+                        handler: 'StaleWhileRevalidate',
+                        options: {
+                            cacheName: 'elections',
+                            expiration: { maxEntries: 2 },
+                            cacheableResponse: { statuses: [200] },
+                        },
+                    },
+                    {
+                        // Who is standing: the newest list whenever there is a connection.
+                        urlPattern: ({ url }) =>
+                            url.pathname === '/data/nominations.json',
+                        handler: 'NetworkFirst',
+                        options: {
+                            cacheName: 'nominations',
+                            networkTimeoutSeconds: 3,
+                            expiration: { maxEntries: 2 },
+                            cacheableResponse: { statuses: [200] },
+                        },
+                    },
+                    {
                         urlPattern: /^https:\/\/tiles\.openfreemap\.org\//,
                         handler: 'NetworkOnly',
                     },

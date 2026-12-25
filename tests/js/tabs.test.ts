@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isSubPage, tabOf, tabPageFrom, withTabPage } from '@/lib/tabs';
+import { isStep, tabOf, tabPageFrom, withTabPage } from '@/lib/tabs';
 
 describe('a section’s address', () => {
     it('is read from ?view=, and only for a section there is', () => {
@@ -23,8 +23,15 @@ describe('a page under a section', () => {
         expect(tabOf('sources')).toBe('handbook');
         expect(tabOf('numbers')).toBe('numbers');
         expect(tabOf('map')).toBe('map');
-        expect(isSubPage('sources')).toBe(true);
-        expect(isSubPage('handbook')).toBe(false);
+        expect(isStep('sources')).toBe(true);
+        expect(isStep('handbook')).toBe(false);
+    });
+    it('switches between the Elections pages without a step back for each', () => {
+        for (const page of ['elections', 'votes', 'alliances'] as const) {
+            expect(tabPageFrom(`/county/47?view=${page}`)).toBe(page);
+            expect(tabOf(page)).toBe('elections');
+            expect(isStep(page)).toBe(false);
+        }
     });
     it('is never read from a name every object has', () => {
         expect(tabPageFrom('/?view=toString')).toBeNull();

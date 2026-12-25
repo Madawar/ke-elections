@@ -49,6 +49,18 @@ describe('the list of sources', () => {
             ['p3sivVm8LM', 'data/sources/holders/national_assembly.csv'],
             ['t5KQ6O4YGp', 'data/sources/holders/mca.csv'],
             ['Fully-registered-political-parties', 'data/sources/parties.csv'],
+            ['4TH%20MARCH', 'data/sources/elections/presidential_county.csv'],
+            ['m3f8arLNjp', 'data/sources/elections/presidential_county.csv'],
+            ['siEABKREDq', 'data/sources/elections/presidential_county.csv'],
+            ['QLTlLJx0Vr', 'data/sources/elections/presidential_county.csv'],
+            ['5u4mB7KjYD', 'data/sources/elections/past_winners.csv'],
+            ['QtsJ82ENhg', 'data/sources/elections/past_winners.csv'],
+            ['0000376484-01', 'data/sources/elections/alliances.csv'],
+            ['eu_eom_kenya_2017', 'data/sources/elections/alliances.csv'],
+            ['29.05.2013', 'data/sources/elections/alliances.csv'],
+            ['bvFbkopWOj', 'data/sources/elections/candidate_counts.csv'],
+            ['V9UUoGqVBK', 'data/sources/elections/candidate_counts.csv'],
+            ['pabjKTV6Xa', 'data/sources/elections/candidate_counts.csv'],
         ]) {
             const url = urls.find((u) => u.includes(id));
             expect(url, id).toBeDefined();
