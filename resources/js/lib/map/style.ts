@@ -13,7 +13,7 @@ import {
     isFinerThanSeat,
     pinnedLevel,
 } from './colouring';
-import { type Circles, radiusExpression } from './circles';
+import { type Circles, radiusExpression, ringWidth } from './circles';
 import { patternId } from './stripes';
 import { type MapLevel, levelOpacityStops } from './levels';
 import type { MapTheme } from './theme';
@@ -552,7 +552,7 @@ function circleLayers(
                 'circle-opacity': 0.88,
                 'circle-stroke-color': theme.ground,
                 // Neighbours held by one party still show as two circles.
-                'circle-stroke-width': 1.5 * scale,
+                'circle-stroke-width': c ? ringWidth(c) : 0,
             },
         } as unknown as LayerSpecification,
         labels: {

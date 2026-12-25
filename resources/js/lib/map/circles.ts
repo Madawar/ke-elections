@@ -108,6 +108,13 @@ export function fitCircles(
 export const radiusAt = (radius: number, base: number, zoom: number) =>
     radius * GROWTH ** (zoom - base);
 
+/** The gap drawn around each circle: thinner where they are small, or it would cover the neighbours. */
+export function ringWidth({ radius, labels = 1 }: Circles): number {
+    const sizes = [...radius.values()].sort((a, b) => a - b);
+    const middle = sizes[Math.floor(sizes.length / 2)] ?? 0;
+    return Number(Math.min(1.5 * labels, middle / 5).toFixed(2));
+}
+
 const BELOW = 3;
 const ABOVE = 7;
 /**

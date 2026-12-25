@@ -7,6 +7,7 @@ import {
     circlesFor,
     radiusAt,
     radiusExpression,
+    ringWidth,
     shortCount,
     sizeKeys,
     zoomToFit,
@@ -57,6 +58,15 @@ describe('circlesFor', () => {
             null,
         );
         expect(largest(two.radius)).toBeLessThanOrEqual(30);
+    });
+
+    it('has a thinner ring where the circles are small, so 1,450 wards still show their colour', () => {
+        const small = circlesFor(wards, 'ward', KENYA_BOUNDS, null);
+        const middle = [...small.radius.values()].sort((a, b) => a - b)[725];
+        expect(ringWidth(circles)).toBe(1.5);
+        expect(ringWidth(small)).toBeLessThanOrEqual(middle / 4);
+        expect(ringWidth({ ...circles, labels: 2 })).toBeLessThanOrEqual(3);
+        expect(ringWidth({ ...circles, radius: new Map() })).toBe(0);
     });
 
     it('draws nothing for nothing', () => {
