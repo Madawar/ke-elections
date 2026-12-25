@@ -9,6 +9,7 @@ import { formatAsOf } from './export/format';
 import type { LegendModel } from './legend';
 import type { MapLevel } from './map/levels';
 import type { MapTheme, ThemeName } from './map/theme';
+import { type Part, partsText } from './sources';
 
 export interface CensusCounty {
     population: number;
@@ -390,17 +391,40 @@ export function statDate(stats: StatsData, key: MeasureKey): string | null {
 export const statAvailable = (stats: StatsData, key: MeasureKey): boolean =>
     measureOf(stats, key, null) !== null;
 
-/** "Source: IEBC, …, as of 8 December 2026." for any measure; a change names both registers. */
-export function measureSource(stats: StatsData, key: MeasureKey): string {
-    if (MEASURES[key].from === 'census')
-        return `Source: ${CENSUS_SOURCE}, census night ${formatAsOf(statDate(stats, key))}.`;
+/**
+ * "Source: IEBC, …, as of 8 December 2026." for any measure, with the document as a link; a change
+ * names both registers.
+ */
+export function measureSourceParts(stats: StatsData, key: MeasureKey): Part[] {
+    if (MEASURES[key].from === 'census') {
+        const url = stats.census?.source_url;
+        return [
+            'Source: ',
+            url ? { text: CENSUS_SOURCE, url } : CENSUS_SOURCE,
+            `, census night ${formatAsOf(statDate(stats, key))}.`,
+        ];
+    }
     const v = stats.voters;
-    if (!v) return '';
-    const own = `Source: ${v.source_ref}, as of ${formatAsOf(v.as_of)}.`;
+    if (!v) return [];
+    const own: Part[] = [
+        'Source: ',
+        { text: v.source_ref, url: v.source_url },
+        `, as of ${formatAsOf(v.as_of)}.`,
+    ];
     if ((key === 'growth' || key === 'added') && v.previous)
-        return `${own} Compared with the register for the 2022 election (${formatAsOf(v.previous.as_of)}); the change includes voters who moved from one place to another.`;
+        own.push(
+            ' Compared with ',
+            {
+                text: 'the register for the 2022 election',
+                url: v.previous.source_url,
+            },
+            ` (${formatAsOf(v.previous.as_of)}); the change includes voters who moved from one place to another.`,
+        );
     return own;
 }
+/** The same line as plain text. */
+export const measureSource = (stats: StatsData, key: MeasureKey): string =>
+    partsText(measureSourceParts(stats, key));
 
 /** The figures shown for one unit in its panel: what KNBS and IEBC give for that level. */
 export interface UnitFigures {
@@ -454,6 +478,10 @@ export function buildStatLegend(
         stat === 'population'
             ? ' KNBS publishes the census by county only.'
             : `${level === 'ward' ? '' : ' Each figure adds up its wards.'} Voters registered abroad or in prisons are in no ward.`;
+    const noteParts: Part[] = [
+        `Steps split all ${PLURAL[level]} in Kenya into fifths, rounded.${extra} `,
+        ...measureSourceParts(stats, stat),
+    ];
     return {
         title: `${STAT_LABEL[stat]} ${BY[level]}, ${year}${unitName ? `: ${unitName}` : ''}`,
         chipLabel: `${STAT_LABEL[stat]}, ${year}`,
@@ -466,6 +494,7 @@ export function buildStatLegend(
         highlighted: [],
         showing: [],
         filtered: false,
-        note: `Steps split all ${PLURAL[level]} in Kenya into fifths, rounded.${extra} ${measureSource(stats, stat)}`,
+        note: partsText(noteParts),
+        noteParts,
     };
 }

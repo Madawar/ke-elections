@@ -15,10 +15,11 @@ import {
     fmt,
     formatMeasure,
     measureOf,
-    measureSource,
+    measureSourceParts,
     voterGroups,
 } from '@/lib/stats';
 import type { Unit, UnitIndex } from '@/lib/units';
+import SourceNote from '@/components/sources/SourceNote.vue';
 import CensusFigures from './CensusFigures.vue';
 import CompareStrip from './CompareStrip.vue';
 import HundredVoters from './HundredVoters.vue';
@@ -35,6 +36,8 @@ const emit = defineEmits<{
     go: [unit: Unit | null];
     showOnMap: [stat: StatKey];
     share: [];
+    /** "All sources": the list of every dataset. */
+    sources: [];
 }>();
 
 const place = computed(() => placeOf(props.unit));
@@ -127,6 +130,16 @@ const compareTitle = computed(() =>
         ? `${name.value} among Kenya’s ${LEVEL_PLURAL[level.value]}`
         : 'How far apart the counties are',
 );
+/** Both registers, and the census when a strip draws it. */
+const compareSource = computed(() => [
+    ...measureSourceParts(props.stats, 'growth'),
+    ...(strips.value.some((s) => s.key === 'population')
+        ? [
+              ' Population: ',
+              ...measureSourceParts(props.stats, 'population').slice(1),
+          ]
+        : []),
+]);
 </script>
 
 <template>
@@ -196,18 +209,20 @@ const compareTitle = computed(() =>
                 <p v-if="outside" class="mt-2 text-[13px] text-muted-ink">
                     {{ outside }}
                 </p>
-                <p class="mt-2 text-[12px] text-muted-ink">
-                    {{
-                        measureSource(
+                <SourceNote
+                    class="mt-2"
+                    :parts="
+                        measureSourceParts(
                             stats,
                             added === null ? 'voters' : 'added',
                         )
-                    }}
-                    <template v-if="register?.source_ref.includes('interim')"
-                        >The {{ year(register.as_of) }} register is interim:
+                    "
+                >
+                    <template v-if="register?.source_ref.includes('interim')">
+                        The {{ year(register.as_of) }} register is interim:
                         more voters register before the 2027 election.</template
                     >
-                </p>
+                </SourceNote>
                 <button
                     v-if="groups"
                     type="button"
@@ -251,18 +266,7 @@ const compareTitle = computed(() =>
                         :index="index"
                     />
                 </div>
-                <p class="mt-4 text-[12px] text-muted-ink">
-                    {{ measureSource(stats, 'growth') }}
-                    <template v-if="strips.some((s) => s.key === 'population')"
-                        >Population:
-                        {{
-                            measureSource(stats, 'population').replace(
-                                /^Source: /,
-                                '',
-                            )
-                        }}</template
-                    >
-                </p>
+                <SourceNote class="mt-4" :parts="compareSource" />
             </section>
 
             <CensusFigures
@@ -272,6 +276,14 @@ const compareTitle = computed(() =>
                 :name="name"
                 @go="(u) => emit('go', u)"
             />
+            <button
+                type="button"
+                data-open-sources
+                class="min-h-11 self-start text-[14px] underline underline-offset-4"
+                @click="emit('sources')"
+            >
+                All sources
+            </button>
         </div>
     </div>
 </template>

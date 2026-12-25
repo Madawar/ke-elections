@@ -11,8 +11,9 @@
 // The sections beside the map (Places, Numbers, Handbook) are states too: `?view=places` on the
 // focus's own path. Opening one pushes an entry, moving between them stays on that entry, and the
 // Map tab goes back to the entry it was opened from, so the phone's back gesture always leaves a
-// section for the map (and, after picking a place in one, comes back to it).
-import { type TabPage, tabPageFrom, withTabPage } from '../tabs';
+// section for the map (and, after picking a place in one, comes back to it). A page under a section
+// (Sources) is a step of its own: Back returns to the figure whose source was looked up.
+import { type TabPage, isSubPage, tabPageFrom, withTabPage } from '../tabs';
 import type { FocusSelection } from './focus';
 import {
     type PartyScope,
@@ -181,11 +182,14 @@ export function createFocusHistory(
                 scope,
             });
         },
-        /** The person opened a section over `focus`; from one section to another is the same entry. */
+        /**
+         * The person opened a section over `focus`; from one section to another is the same entry,
+         * and a page under a section is a new one.
+         */
         openPage(page: TabPage, focus: FocusSelection | null) {
             const path = pathFor(focus, page);
             if (path === stack[at].path) return;
-            if (tabPageFrom(stack[at].path)) {
+            if (tabPageFrom(stack[at].path) && !isSubPage(page)) {
                 stack[at] = { path, focus };
                 port.replace(path, focus);
                 return;

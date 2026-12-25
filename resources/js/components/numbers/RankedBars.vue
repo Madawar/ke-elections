@@ -3,6 +3,7 @@
 // the section to it. A share has Kenya's own as a dashed line to read the bars against.
 import { computed, ref, watch } from 'vue';
 import SelectField from '@/components/places/SelectField.vue';
+import SourceNote from '@/components/sources/SourceNote.vue';
 import type { MapLevel } from '@/lib/map/levels';
 import { type Place, barScale, insideOf } from '@/lib/numbers';
 import { LEVEL_PLURAL } from '@/lib/places';
@@ -14,7 +15,7 @@ import {
     formatMeasure,
     isStatKey,
     measureOf,
-    measureSource,
+    measureSourceParts,
     measuresAt,
     statAvailable,
 } from '@/lib/stats';
@@ -154,8 +155,6 @@ const heading = computed(() => {
                 Colour the map by this
             </button>
         </div>
-        <p class="text-[12px] text-muted-ink">
-            {{ measureSource(stats, measure) }}
-        </p>
+        <SourceNote :parts="measureSourceParts(stats, measure)" />
     </section>
 </template>

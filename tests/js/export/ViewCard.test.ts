@@ -236,7 +236,7 @@ describe('credits', () => {
     it('separate their parts with semicolons, never "·"', () => {
         expect(ATTRIBUTION).not.toContain('·');
         expect(ATTRIBUTION).toBe(
-            'Boundaries: IEBC 2012 delimitation (via mikelmaron/kenya-election-data); 13 wards: American Red Cross (HDX), CC BY 4.0; Codes: Kenya Gazette Notice 13771 (2026); Towns: © OpenStreetMap contributors',
+            'Boundaries: IEBC 2012 delimitation (via mikelmaron/kenya-election-data); 49 wards: American Red Cross (HDX), CC BY 4.0; Codes: Kenya Gazette Notice 13771 (2026); Towns: © OpenStreetMap contributors',
         );
         expect(CODES_CREDIT).toBe('Codes: Kenya Gazette Notice 13771 (2026)');
         expect(ATTRIBUTION).toContain(CODES_CREDIT);

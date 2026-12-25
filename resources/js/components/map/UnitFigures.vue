@@ -4,18 +4,17 @@
 // for constituencies or wards). Every figure is shown with its source and date; the charts are in
 // the Numbers tab, one press away.
 import { computed } from 'vue';
-import { formatAsOf } from '@/lib/export/format';
 import {
-    CENSUS_SOURCE,
     type MeasureKey,
     type StatsData,
     fmt,
     formatMeasure,
     measureOf,
-    measureSource,
+    measureSourceParts,
     unitFigures,
 } from '@/lib/stats';
 import type { Unit } from '@/lib/units';
+import SourceNote from '@/components/sources/SourceNote.vue';
 
 const props = defineProps<{ unit: Unit; stats: StatsData }>();
 defineEmits<{ numbers: [] }>();
@@ -49,17 +48,14 @@ const change = computed(() => {
         : `${formatMeasure('added', added)} (${formatMeasure('growth', growth)})`;
 });
 const young = computed(() => measure('youth'));
-const votersNote = computed(() => {
-    if (!props.stats.voters) return '';
-    const summed =
-        props.unit.l === 'ward' ? '' : ' The total adds up its wards.';
-    return `${measureSource(props.stats, change.value ? 'growth' : 'voters')}${summed}`;
-});
-const censusNote = computed(() =>
-    props.stats.census
-        ? `Source: ${CENSUS_SOURCE}, census night ${formatAsOf(props.stats.census.census_date)}. Households leave out people in institutions, hotels and travelling.`
-        : '',
-);
+const votersNote = computed(() => [
+    ...measureSourceParts(props.stats, change.value ? 'growth' : 'voters'),
+    ...(props.unit.l === 'ward' ? [] : [' The total adds up its wards.']),
+]);
+const censusNote = computed(() => [
+    ...measureSourceParts(props.stats, 'population'),
+    ' Households leave out people in institutions, hotels and travelling.',
+]);
 const decimal = (n: number) =>
     n.toLocaleString('en-GB', {
         minimumFractionDigits: 1,
@@ -91,9 +87,7 @@ const decimal = (n: number) =>
                 </dd>
             </template>
         </dl>
-        <p v-if="voters !== null" class="text-[12px] text-muted-ink">
-            {{ votersNote }}
-        </p>
+        <SourceNote v-if="voters !== null" :parts="votersNote" />
         <button
             v-if="voters !== null"
             type="button"
@@ -141,7 +135,7 @@ const decimal = (n: number) =>
                     {{ fmt(census.density_per_sq_km) }}
                 </dd>
             </dl>
-            <p class="text-[12px] text-muted-ink">{{ censusNote }}</p>
+            <SourceNote :parts="censusNote" />
         </template>
     </section>
 </template>
