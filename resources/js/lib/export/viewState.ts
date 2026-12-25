@@ -29,7 +29,7 @@ import {
 } from '@/lib/seats';
 import { SEAT_TITLE } from '@/lib/search';
 import type { Level, UnitIndex } from '@/lib/units';
-import { formatAsOf, sourceLine, sourceParts } from './format';
+import { formatAsOf, joinSources, sourceLine, sourceParts } from './format';
 import { type SeatMix, seatMix } from './seatMix';
 
 export const SEAT_KEYS = Object.keys(SEAT_LABEL) as SeatKey[];
@@ -123,10 +123,9 @@ export interface PartyView {
     path: string;
 }
 
-/** "Size by registered voters" as a card draws it, with where the voters' numbers are from. */
+/** "Size by registered voters" as a card draws it, with the date of the voters' numbers. */
 export interface SizedSeats {
     circles: Circles;
-    sourceUrl: string;
     /** "YYYY-MM-DD" */
     asOf: string;
 }
@@ -373,7 +372,11 @@ export function snapshotView({
         ...holdersInView.map((h) => h.source_url),
         ...leaderSources(leaders),
         ...(outlineScope ? seatSources(seats, 'mp', outlineScope.codes) : []),
-        ...(sized ? [sized.sourceUrl] : []),
+    ];
+    // The register is IEBC's too, but another document with a date of its own.
+    const sources = [
+        ...sourceParts(sourceUrls),
+        ...(sized ? [`IEBC voter register (${formatAsOf(sized.asOf)})`] : []),
     ];
 
     return {
@@ -409,8 +412,8 @@ export function snapshotView({
         highlights,
         parties: perParty.map((r) => party(r.abbrev)),
         asOf: seats.data_as_of ?? seats.as_of ?? null,
-        source: sourceLine(sourceUrls),
-        sources: sourceParts(sourceUrls),
+        source: joinSources(sources),
+        sources,
         sample,
         sized,
         path: `${viewPath(seat, focus && focusUnit ? focus : null, only, {
@@ -519,10 +522,7 @@ const LEVEL_SUFFIX: Record<Level, string> = {
  */
 export function scopeLineFor(view: ViewState): string {
     const line = scopeText(view);
-    // What the circles mean, and that the colour is a different fact from the size.
-    return view.sized
-        ? `${line}. Size: registered voters, ${formatAsOf(view.sized.asOf)}. Colour: who holds the seat`
-        : line;
+    return view.sized ? `${line}, circles sized by registered voters` : line;
 }
 function scopeText(view: ViewState): string {
     const place = view.scope

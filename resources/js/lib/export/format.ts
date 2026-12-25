@@ -59,8 +59,9 @@ export function sourceParts(urls: string[]): string[] {
 }
 
 /** The source line for a card: its sources in one sentence ("A, B and C"). */
-export function sourceLine(urls: string[]): string {
-    const parts = sourceParts(urls);
+export const sourceLine = (urls: string[]): string =>
+    joinSources(sourceParts(urls));
+export function joinSources(parts: string[]): string {
     return parts.length === 1
         ? parts[0]
         : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;

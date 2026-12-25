@@ -101,12 +101,9 @@ describe('PartyPanel', () => {
         expect(row(w, 'senator').find('button').exists()).toBe(true);
     });
 
-    it('names the party, its abbreviation and colour, 2022 coalition, former names and registration with its source', () => {
+    it('gives its 2022 coalition, former names and registration with its source', () => {
         const w = mountParty('WDM-K');
         const text = w.text();
-        expect(text).toContain('WDM-K');
-        expect(text).toContain('Colour on the map');
-        expect(w.get('[data-swatch]').attributes('style')).toContain('#2f5fa7');
         expect(text).toContain('2022 coalition');
         expect(text).toContain('Azimio');
         expect(text).toContain('Formerly');
@@ -117,11 +114,6 @@ describe('PartyPanel', () => {
         expect(link.text()).toContain('orpp.or.ke');
         expect(link.attributes('target')).toBe('_blank');
         expect(link.attributes('rel')).toContain('noopener');
-    });
-
-    it('says so when the party has no colour of its own', () => {
-        expect(mountParty('DP').text()).toContain('Grey on the map');
-        expect(mountParty('DP').get('[data-swatch]').attributes('style')).toContain(OTHER);
     });
 
     it('renders no coalition line for a party with a coalition but no source, and words the attribution without claiming the register', () => {

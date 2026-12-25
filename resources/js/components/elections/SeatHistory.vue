@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // Who won each seat that covers a place, at every general election since 2013, and who holds it
 // now if that has changed since.
+import PartyLink from '@/components/PartyLink.vue';
 import { computed } from 'vue';
 import SourceNote from '@/components/sources/SourceNote.vue';
 import {
@@ -132,11 +133,11 @@ const sources = computed(() => {
                                 :style="{ background: colourOf(l.won.party) }"
                                 aria-hidden="true"
                             />
-                            {{
+                            <PartyLink :abbrev="l.won.party">{{
                                 l.won.party === 'IND'
                                     ? 'Independent'
                                     : l.won.party
-                            }}
+                            }}</PartyLink>
                         </span>
                     </template>
                     <span v-else class="col-span-2 text-muted-ink"

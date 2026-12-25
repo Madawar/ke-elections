@@ -12,6 +12,7 @@ import {
     type Within,
     levelInside,
     listPlaces,
+    matchesElsewhere,
     partyOptions,
     withinFor,
 } from '@/lib/places';
@@ -156,6 +157,19 @@ const parties = computed(() =>
     ),
 );
 const seatLabel = computed(() => SEAT_LABEL[LEVEL_SEAT[filter.value.level]]);
+const LEVEL_WORD = {
+    county: 'county',
+    constituency: 'constituency',
+    ward: 'ward',
+} as const;
+const elsewhere = computed(() =>
+    matchesElsewhere(props.index, filter.value.query),
+);
+/** The same name at another level, in all of Kenya. */
+function lookIn(level: MapLevel) {
+    filter.value = { ...filter.value, within: null, party: '' };
+    setLevel(level);
+}
 
 const nameOf = (within: Within) =>
     (within && props.index.get(within.level, within.code)?.n) ?? '';
@@ -482,7 +496,28 @@ const hasFigures = computed(() => measures.value.length > 0);
             </li>
         </ul>
         <div v-else class="border-t border-hairline py-6 text-[15px]">
-            <p>No place matches these filters.</p>
+            <template v-if="elsewhere.length">
+                <p>
+                    Nothing in this list matches “{{ filter.query.trim() }}”. In
+                    all of Kenya:
+                </p>
+                <button
+                    v-for="m in elsewhere"
+                    :key="m.level"
+                    type="button"
+                    :data-elsewhere="m.level"
+                    class="block min-h-11 underline underline-offset-4"
+                    @click="lookIn(m.level)"
+                >
+                    {{ m.count }}
+                    {{
+                        m.count === 1
+                            ? `${LEVEL_WORD[m.level]} matches`
+                            : `${LEVEL_PLURAL[m.level]} match`
+                    }}
+                </button>
+            </template>
+            <p v-else>No place matches these filters.</p>
             <button
                 type="button"
                 class="min-h-11 underline underline-offset-4"

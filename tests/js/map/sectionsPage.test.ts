@@ -31,6 +31,7 @@ vi.mock('@/components/map/MapView.vue', () => ({
 import { router } from '@inertiajs/vue3';
 import ShareViewDialog from '@/components/export/ShareViewDialog.vue';
 import NumbersView from '@/components/numbers/NumbersView.vue';
+import BottomSheet from '@/components/map/BottomSheet.vue';
 import Legend from '@/components/map/Legend.vue';
 import MapView from '@/components/map/MapView.vue';
 import PlacesView from '@/components/places/PlacesView.vue';
@@ -39,6 +40,7 @@ import { scopeLineFor } from '@/lib/export/viewState';
 import type { Colouring } from '@/lib/map/colouring';
 import { installPopStateGate } from '@/lib/map/history';
 import Map from '@/pages/Map.vue';
+import { NOMINATIONS } from '../fixtures/elections';
 import { REGISTER } from '../fixtures/register';
 import { LEADERS_SEATS } from '../leadersFixtures';
 
@@ -338,12 +340,52 @@ describe('the sections of the app', () => {
             await flushPromises();
             const view = w.findComponent(ShareViewDialog).props('view') as never;
             expect(scopeLineFor(view)).toContain(
-                'Size: registered voters, 8 December 2026',
+                'circles sized by registered voters',
+            );
+            expect((view as { source: string }).source).toContain(
+                'IEBC voter register (8 December 2026)',
             );
             expect((view as { path: string }).path).toBe(
                 '/?seat=mp&size=voters',
             );
         });
+    });
+
+    it('opens a party from a page to read, and goes back to that page', async () => {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn((url: string) => {
+                const body = url.includes('seats.json')
+                    ? LEADERS_SEATS
+                    : url.includes('nominations.json')
+                      ? {
+                            ...NOMINATIONS,
+                            nominations: NOMINATIONS.nominations.map((n) => ({
+                                ...n,
+                                party: 'ODM',
+                            })),
+                        }
+                      : null;
+                return body
+                    ? Promise.resolve(new Response(JSON.stringify(body)))
+                    : fakeFetch(url);
+            }),
+        );
+        const w = await mountPage('/?view=elections');
+        const link = await vi.waitFor(() => w.get('[data-party-link="ODM"]'));
+        await link.trigger('click');
+        await flushPromises();
+        expect(title(w)).toBe('Orange Democratic Movement');
+        expect(path()).toBe('/party/odm');
+        expect(w.getComponent(BottomSheet).props('snap')).toBe('full');
+        window.history.back();
+        await flushPromises();
+        expect(path()).toBe('/?view=elections');
+        expect(current(w)).toBe('elections');
+        expect(title(w)).not.toBe('Orange Democratic Movement');
+        // The map is in sight again once the page is left.
+        await tab(w, 'map');
+        expect(w.getComponent(BottomSheet).props('snap')).not.toBe('full');
     });
 
     it('shares the numbers of the place on show', async () => {

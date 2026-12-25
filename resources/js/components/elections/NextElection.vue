@@ -2,6 +2,7 @@
 // The coming election: how long is left, who is recorded as standing for each seat on this
 // place's ballots, and what it takes for a name to be recorded. Nothing is guessed: a seat with
 // nobody proved says so, with the day it was last checked.
+import PartyLink from '@/components/PartyLink.vue';
 import { computed, onActivated, ref } from 'vue';
 import SourceNote from '@/components/sources/SourceNote.vue';
 import { formatAsOf } from '@/lib/export/format';
@@ -147,7 +148,7 @@ const checked = computed(() => formatAsOf(props.nominations?.checked_on));
                 Who is standing{{ unit ? ` in ${unit.n}` : '' }}
             </h2>
             <p class="mt-1 text-[14px] text-muted-ink">
-                Only names with proof, in alphabetical order.
+                Only names with proof, in alphabetical order of first name.
                 {{ clearedYet
                 }}<template v-if="checked">
                     Last checked {{ checked }}.</template
@@ -209,7 +210,10 @@ const checked = computed(() => formatAsOf(props.nominations?.checked_on));
                                     <span class="font-semibold">{{
                                         n.name
                                     }}</span
-                                    >, {{ partyOf(n) }}
+                                    >,
+                                    <PartyLink :abbrev="n.party">{{
+                                        partyOf(n)
+                                    }}</PartyLink>
                                 </p>
                                 <SourceNote
                                     class="!text-[13px]"

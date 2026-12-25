@@ -115,6 +115,25 @@ export function listPlaces(
     return { rows, of: units.length };
 }
 
+/**
+ * How many places of each level a name matches in all of Kenya, for when a list is empty: someone
+ * who types the name of their constituency need not know that it is one.
+ */
+export function matchesElsewhere(
+    index: UnitIndex,
+    query: string,
+): { level: MapLevel; count: number }[] {
+    const q = normalise(query);
+    // A number is an IEBC code, which is only unique within its level.
+    if (!q || /^\d+$/.test(q)) return [];
+    return (['county', 'constituency', 'ward'] as const)
+        .map((l) => ({
+            level: l,
+            count: index.all().filter((u) => u.l === l && matches(u, q)).length,
+        }))
+        .filter((m) => m.count > 0);
+}
+
 export interface PartyOption {
     abbrev: string;
     name: string;

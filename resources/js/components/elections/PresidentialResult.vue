@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // One presidential election in a place: every candidate's share, most votes first, all drawn
 // alike, then how many voted, and what the Supreme Court decided about the result.
+import PartyLink from '@/components/PartyLink.vue';
 import { computed } from 'vue';
 import SourceNote from '@/components/sources/SourceNote.vue';
 import {
@@ -35,9 +36,11 @@ const day = computed(() => formatAsOf(props.election.date));
                     <div class="flex items-baseline justify-between gap-3">
                         <span class="min-w-0 text-[15px] leading-tight">
                             <span class="font-medium">{{ r.name }}</span>{{ ' '
-                            }}<span class="text-[13px] text-muted-ink">{{
-                                r.party_name
-                            }}</span>
+                            }}<PartyLink
+                                :abbrev="r.party"
+                                class="text-[13px] text-muted-ink"
+                                >{{ r.party_name }}</PartyLink
+                            >
                         </span>
                         <span
                             class="shrink-0 text-[17px] font-semibold tabular-nums"

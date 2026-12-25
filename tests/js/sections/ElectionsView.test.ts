@@ -151,8 +151,8 @@ describe('past votes', () => {
         await w.setProps({ unit: index.get('constituency', 1)! });
         expect(words(w)).toContain('These are the whole county’s votes.');
         const mp = words(w.get('[data-history="mp"]'));
-        expect(mp).toContain('2013Sample AAA 1 AAA');
-        expect(mp).toContain('2017Sample DDD 1 DDD');
+        expect(mp).toContain('2013Sample AAA 1AAA');
+        expect(mp).toContain('2017Sample DDD 1DDD');
         // Its own seat first, then its county's in the order of the ballot papers.
         expect(
             w

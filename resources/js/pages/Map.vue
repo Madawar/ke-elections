@@ -12,6 +12,7 @@ import {
     nextTick,
     onBeforeUnmount,
     onMounted,
+    provide,
     ref,
     shallowRef,
     watch,
@@ -103,7 +104,12 @@ import { partyCardView } from '@/lib/export/partyCard';
 import { type ShareCard, shareCards } from '@/lib/export/shareView';
 import { topCountiesCardView } from '@/lib/export/topCountiesCard';
 import { parseViewQuery, snapshotView } from '@/lib/export/viewState';
-import { type PartyScope, findParty, scopeFor } from '@/lib/party';
+import {
+    OPEN_PARTY,
+    type PartyScope,
+    findParty,
+    scopeFor,
+} from '@/lib/party';
 import { parsePartyPath } from '@/lib/map/urls';
 import {
     type SeatsData,
@@ -425,6 +431,14 @@ const circleKey = computed(() => {
                 : [],
         level: c.level,
     };
+});
+
+/** The closed legend's words. With circles, the number on each has to be explained too. */
+const legendChip = computed(() => {
+    const k = colourKey.value;
+    if (!legend.value || !circles.value || !isSeatKey(k))
+        return legend.value?.chipLabel;
+    return `${legend.value.filtered ? legend.value.chipLabel : `${SEAT_LABEL[k]}'s party`}, sized by voters`;
 });
 
 const colouring = computed<Colouring>(() => ({
@@ -894,9 +908,13 @@ function showParty(abbrev: string, scope: PartyScope = null): boolean {
 function openParty(abbrev: string) {
     const focus = focusOf(selection.value);
     const scope = index.value ? scopeFor(index.value, focus) : null;
+    const from = openPage.value;
     if (!showParty(abbrev, scope) || !partyAbbrev.value) return;
+    // From a page (Elections, Numbers) there was no map to keep in view: a page to read, as before.
+    if (from && !isDesktop.value) snap.value = 'full';
     focusHistory?.openParty(partyAbbrev.value, focus, partyScope.value);
 }
+provide(OPEN_PARTY, openParty);
 /** The profile's scope switch: the same entry, a different place. */
 function setPartyScope(scope: PartyScope) {
     const abbrev = partyAbbrev.value;
@@ -909,6 +927,9 @@ function setPartyScope(scope: PartyScope) {
 function closeParty() {
     if (!partyAbbrev.value) return;
     partyAbbrev.value = null;
+    // Opened from a page (Elections), it closes back to that page.
+    tab.value = focusHistory?.pageBefore ?? 'map';
+    if (snap.value === 'full') snap.value = 'half';
     document.title = selection.value
         ? `${selection.value.n} ${selection.value.l.charAt(0).toUpperCase()}${selection.value.l.slice(1)} — Kenya Electoral Map`
         : 'Kenya Electoral Map';
@@ -1156,6 +1177,8 @@ function restoreFocus(
     selectUnit(unit, { history: 'none', fit, recentre: fit, stay: true });
     // An entry for a party's profile shows it over the focus it was opened over.
     if (party) showParty(party, scope);
+    // A step back shows where it went: a sheet left at full height would hide the map.
+    else if (snap.value === 'full') snap.value = 'half';
 }
 function zoomOut() {
     if (!index.value) return;
@@ -1353,7 +1376,7 @@ const title = computed(
 );
 const subtitle = computed(() => {
     if (openPage.value || view.value === 'layers') return null;
-    if (partyName.value) return 'Political party';
+    if (partyName.value) return `Political party, ${partyAbbrev.value}`;
     const u = panelUnit.value;
     if (!u) return '47 counties, 290 constituencies, 1,450 wards';
     return `${LEVEL_NAME[u.l].replace(/^./, (c) => c.toUpperCase())}${partOf.value.length ? ' in' : ''}`;
@@ -1458,7 +1481,6 @@ function shareView() {
                 circles.value && stats.value.voters
                     ? {
                           circles: circles.value,
-                          sourceUrl: stats.value.voters.source_url,
                           asOf: stats.value.voters.as_of,
                       }
                     : null,
@@ -1542,7 +1564,7 @@ const showView = (v: typeof view.value) => {
         <!-- Search: top on phones, above the map to the right of the panel on desktop -->
         <div
             v-show="isDesktop || !openPage"
-            class="absolute top-3 right-3 left-3 z-20 flex gap-2 md:left-[400px] md:max-w-md"
+            class="absolute top-3 right-3 left-3 z-30 flex gap-2 md:left-[400px] md:max-w-md"
         >
             <SearchBox
                 :index="index"
@@ -1650,7 +1672,7 @@ const showView = (v: typeof view.value) => {
                 v-model:open="legendOpen"
                 :title="legend.title"
                 :max-height="legendMaxHeight"
-                :chip-label="legend.chipLabel"
+                :chip-label="legendChip"
                 :rows="legend.rows"
                 :note="legend.note"
                 :note-parts="legend.noteParts"
@@ -1708,8 +1730,12 @@ const showView = (v: typeof view.value) => {
                 <div class="flex items-start gap-2">
                     <div class="min-w-0 flex-1">
                         <h1
-                            class="truncate leading-tight font-semibold text-ink"
-                            :class="openPage ? 'text-[24px]' : 'text-[20px]'"
+                            class="leading-tight font-semibold text-ink"
+                            :class="[
+                                openPage ? 'text-[24px]' : 'text-[20px]',
+                                // A party's name is what its page is about: never cut.
+                                partyName ? '' : 'truncate',
+                            ]"
                             style="font-variation-settings: 'wdth' 100"
                         >
                             {{ title }}

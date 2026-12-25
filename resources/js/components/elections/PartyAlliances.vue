@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // The Alliances page: who stood with whom at each election, every agreement with its document, and
 // what changed and when. One choice of party runs through the whole page.
+import PartyLink from '@/components/PartyLink.vue';
 import { computed, onActivated, ref, watch } from 'vue';
 import SelectField from '@/components/places/SelectField.vue';
 import SourceNote from '@/components/sources/SourceNote.vue';
@@ -202,7 +203,9 @@ const eventParts = (e: (typeof events.value)[number]): Part[] => [
                 @pick="(p) => (picked = p ?? '')"
             />
             <div v-if="party" class="mt-4" aria-live="polite" data-story>
-                <h3 class="text-[16px] font-semibold">{{ nameOf(party) }}</h3>
+                <h3 class="text-[16px] font-semibold">
+                    <PartyLink :abbrev="party">{{ nameOf(party) }}</PartyLink>
+                </h3>
                 <dl class="mt-1">
                     <div
                         v-for="s in story"

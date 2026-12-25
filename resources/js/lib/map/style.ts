@@ -127,6 +127,18 @@ export function fillOpacity(
     );
 }
 
+/**
+ * The areas under the circles: plain, tinted only while pointed at. The same at every zoom, like
+ * the seat colours a tap can bring back: MapLibre throws when a tap (a feature state) lands in the
+ * frame where an opacity that follows the zoom gives way to one that does not.
+ */
+const underCircles = (outside?: ExpressionSpecification) => {
+    const tint = state(0.16, 0.08, 0);
+    return (
+        outside ? ['case', outside, OUTSIDE_FILL_OPACITY, tint] : tint
+    ) as ExpressionSpecification;
+};
+
 /** A casing is this much wider than the line it lies under. */
 export const CASING_RATIO = 1.5;
 
@@ -504,18 +516,23 @@ function circleLayers(
           ]
         : 0;
     const scale = c?.labels ?? 1;
-    const under = [...(c?.radius ?? [])].filter(
-        ([, r]) => r < HOLDS_LABEL * scale,
-    );
-    const place = <T,>(small: (r: number) => T, large: T) =>
-        under.length
-            ? [
-                  'match',
-                  ['get', 'code'],
-                  ...under.flatMap(([code, r]) => [code, small(r)]),
-                  large,
-              ]
-            : large;
+    // Where a label may go, best first: on its circle if that is wide enough, else under, over or
+    // beside it. The offsets are in ems from the circle's middle.
+    const anchors = (r: number) => {
+        const out = Number(((r / scale + 1) / 11).toFixed(2));
+        const around = [
+            'top',
+            [0, out],
+            'bottom',
+            [0, -out],
+            // On a card the map ends at its edge, and a label beside a circle could be cut there.
+            ...(c?.labels ? [] : ['left', [out, 0], 'right', [-out, 0]]),
+        ];
+        return [
+            'literal',
+            r < HOLDS_LABEL * scale ? around : ['center', [0, 0], ...around],
+        ];
+    };
     return {
         circles: {
             id: 'circles',
@@ -525,14 +542,17 @@ function circleLayers(
             // The largest underneath, so a small neighbour is never hidden.
             layout: { 'circle-sort-key': bySize },
             paint: {
-                'circle-radius': c ? radiusExpression(c) : 0,
+                'circle-radius': radiusExpression(
+                    c ?? { radius: new Map(), zoom: 5 },
+                ),
                 'circle-color': c
                     ? (c.colour ??
                       codeColour(colouring.colours, colouring.fallback))
                     : theme.noData,
                 'circle-opacity': 0.88,
                 'circle-stroke-color': theme.ground,
-                'circle-stroke-width': 1,
+                // Neighbours held by one party still show as two circles.
+                'circle-stroke-width': 1.5 * scale,
             },
         } as unknown as LayerSpecification,
         labels: {
@@ -563,11 +583,18 @@ function circleLayers(
                     9,
                     13 * scale,
                 ],
-                'text-anchor': place(() => 'top', 'center'),
-                'text-offset': place(
-                    (r) => ['literal', [0, Number(((r / scale + 1) / 11).toFixed(2))]],
-                    ['literal', [0, 0]] as unknown[],
-                ),
+                'text-variable-anchor-offset': c?.radius.size
+                    ? [
+                          'match',
+                          ['get', 'code'],
+                          ...[...c.radius].flatMap(([code, r]) => [
+                              code,
+                              anchors(r),
+                          ]),
+                          anchors(0),
+                      ]
+                    : anchors(0),
+                'text-justify': 'auto',
                 'text-allow-overlap': false,
                 'text-padding': 2,
                 'text-max-width': 7,
@@ -749,13 +776,16 @@ export function buildStyle({
                     focus?.outside?.[SOURCE_OF[level]],
                     theme.muted,
                 ) as string,
-                'fill-opacity': fillOpacity(
-                    level,
-                    filled,
-                    focus?.outside?.[SOURCE_OF[level]],
-                    focus?.level,
-                    seatFillOpacity,
-                ),
+                'fill-opacity':
+                    colouring.circles?.level === level
+                        ? underCircles(focus?.outside?.[SOURCE_OF[level]])
+                        : fillOpacity(
+                              level,
+                              filled,
+                              focus?.outside?.[SOURCE_OF[level]],
+                              focus?.level,
+                              seatFillOpacity,
+                          ),
             },
             };
         },

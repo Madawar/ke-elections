@@ -109,7 +109,7 @@ const sorted = computed(() =>
                 <circle cx="28" cy="13.5" r="2" />
             </svg>
             <span
-                v-if="!open && rows.length"
+                v-if="!open && !circles"
                 class="flex -space-x-0.5"
                 aria-hidden="true"
             >
@@ -138,6 +138,34 @@ const sorted = computed(() =>
             </svg>
         </button>
         <div v-if="open" class="min-h-0 flex-1 overflow-y-auto px-3 pb-1">
+            <button
+                v-if="sized != null"
+                type="button"
+                role="switch"
+                :aria-checked="sized"
+                data-size-by-voters
+                class="flex min-h-11 w-full items-center justify-between gap-3 text-left text-[14px]"
+                @click="emit('size', !sized)"
+            >
+                Size by registered voters
+                <span
+                    class="flex h-6 w-10 shrink-0 items-center rounded-full border border-ink p-[3px]"
+                    :class="sized ? 'justify-end bg-ink' : ''"
+                    aria-hidden="true"
+                    ><span
+                        class="size-4 rounded-full"
+                        :class="sized ? 'bg-surface' : 'bg-ink'"
+                /></span>
+            </button>
+            <p v-if="sized" class="pb-1.5" data-size-note>
+                Colour is the party that holds the seat. Size is every
+                registered voter in the place, not votes for that party.
+            </p>
+            <CircleKey
+                v-if="circles"
+                v-bind="circles"
+                @level="(l) => emit('circleLevel', l)"
+            />
             <LeadersStrip
                 v-if="leaders?.length"
                 :rows="leaders"
@@ -193,32 +221,6 @@ const sorted = computed(() =>
                 :highlighted="highlighted"
                 @toggle="(key) => emit('toggle', key)"
                 @party="(abbrev) => emit('party', abbrev)"
-            />
-        </div>
-        <div v-if="open && (sized != null || circles)" class="shrink-0 px-3">
-            <button
-                v-if="sized != null"
-                type="button"
-                role="switch"
-                :aria-checked="sized"
-                data-size-by-voters
-                class="flex min-h-11 w-full items-center justify-between gap-3 text-left text-[14px]"
-                @click="emit('size', !sized)"
-            >
-                Size by registered voters
-                <span
-                    class="flex h-6 w-10 shrink-0 items-center rounded-full border border-ink p-[3px]"
-                    :class="sized ? 'justify-end bg-ink' : ''"
-                    aria-hidden="true"
-                    ><span
-                        class="size-4 rounded-full"
-                        :class="sized ? 'bg-surface' : 'bg-ink'"
-                /></span>
-            </button>
-            <CircleKey
-                v-if="circles"
-                v-bind="circles"
-                @level="(l) => emit('circleLevel', l)"
             />
         </div>
         <!-- Outside the scrolling rows, so the source, "Show all" and "Share this view" stay in view when the legend is capped -->

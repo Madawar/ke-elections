@@ -83,23 +83,6 @@ async function copyLink() {
 
 <template>
     <div v-if="profile" class="space-y-5 text-ink">
-        <div class="flex items-center gap-3">
-            <span
-                data-swatch
-                class="size-8 shrink-0 rounded-[3px] border border-hairline"
-                :style="{ background: profile.colour }"
-                aria-hidden="true"
-            />
-            <div class="min-w-0">
-                <p class="text-[18px] leading-tight font-semibold">
-                    {{ profile.abbrev }}
-                </p>
-                <p class="text-[13px] text-muted-ink">
-                    {{ profile.hasOwnColour ? 'Colour on the map' : 'Grey on the map, with the other parties' }}
-                </p>
-            </div>
-        </div>
-
         <dl class="space-y-1 text-[14px]">
             <div v-if="profile.coalition" class="flex gap-2">
                 <dt class="w-28 shrink-0 text-muted-ink">2022 coalition</dt>

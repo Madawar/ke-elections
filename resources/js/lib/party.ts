@@ -1,6 +1,7 @@
 // A party's profile: what the party holds now, seat by seat, with the registration facts we have
 // and their sources. The counts come from the legend's own function (seatLegend, national) so a
 // profile always agrees with the legend, the seating charts and the cards.
+import type { InjectionKey } from 'vue';
 import { shareOf } from './legend';
 import { sourceLine, sourceParts } from './export/format';
 import type { SeatKey } from './map/colouring';
@@ -19,6 +20,11 @@ import {
 import type { UnitIndex } from './units';
 
 export type { PartyScope };
+export { partyPath };
+
+/** Opens a party's page from any link to it (components/PartyLink.vue). */
+export const OPEN_PARTY: InjectionKey<(abbrev: string) => void> =
+    Symbol('open party');
 
 export type PartySeat = Holder['seat'];
 

@@ -392,11 +392,13 @@ export function useMap(
             : 'county';
         if (!level || level !== next || !map.value?.getLayer('circles'))
             return null;
-        const [top] = map.value.queryRenderedFeatures(point, {
-            layers: ['circles'],
-        });
-        const code = top?.properties?.code;
-        return typeof code === 'number' ? { level, code } : null;
+        // The smallest is the one on top (style.ts), and so the one that was aimed at.
+        const { radius } = opts.colouring.value.circles!;
+        const [code] = map.value
+            .queryRenderedFeatures(point, { layers: ['circles'] })
+            .map((f) => f.properties.code as number)
+            .sort((a, b) => (radius.get(a) ?? 0) - (radius.get(b) ?? 0));
+        return code === undefined ? null : { level, code };
     }
 
     /** The zoom the camera would fit this unit at, with the current padding. */

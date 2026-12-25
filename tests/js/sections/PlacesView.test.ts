@@ -120,6 +120,20 @@ describe('PlacesView', () => {
         expect(w.emitted('pick')![0][0]).toMatchObject({ l: 'county', c: 1 });
     });
 
+    it('says where a name is found when it is not in the list on show, and goes there', async () => {
+        const w = view();
+        await w.get('input').setValue('mathare');
+        await nextTick();
+        expect(names(w)).toHaveLength(0);
+        const elsewhere = w.findAll('[data-elsewhere]');
+        expect(elsewhere.map((b) => b.text())).toEqual([
+            '1 constituency matches',
+            '1 ward matches',
+        ]);
+        await elsewhere[0].trigger('click');
+        expect(names(w)[0]).toContain('Mathare');
+    });
+
     it('still lists every place with no figures loaded', () => {
         const w = view(EMPTY_STATS);
         expect(count(w)).toContain('47 counties');

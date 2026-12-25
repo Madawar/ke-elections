@@ -179,6 +179,13 @@ describe('the map style with circles', () => {
         expect(colour({ ...seat, circles })).not.toContain('#e8c23c');
     });
 
+    it('keeps the opacity of the areas one that does not follow the zoom, as a seat’s is', () => {
+        for (const c of [seat, { ...seat, circles }])
+            expect(
+                JSON.stringify(layer(c, 'counties-fill').paint['fill-opacity']),
+            ).not.toContain('"zoom"');
+    });
+
     it("takes the holder's colour in a seat view and one colour otherwise", () => {
         const own = { ...circles, colour: null };
         expect(
@@ -209,7 +216,10 @@ describe('the map style with circles', () => {
     });
 
     it('keeps both layers, empty, when there are no circles', () => {
-        expect(layer(seat, 'circles').paint['circle-radius']).toBe(0);
+        // An expression all the same: see radiusExpression.
+        expect(layer(seat, 'circles').paint['circle-radius']).toEqual(
+            radiusExpression({ radius: new Map(), zoom: 5 }),
+        );
         expect(layer(seat, 'circle-labels').layout['text-field']).toBe('');
     });
 });

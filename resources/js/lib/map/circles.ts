@@ -20,9 +20,9 @@ export interface Circles {
 
 type Bounds = readonly [number, number, number, number];
 
-/** Zooming in one step makes a circle this much wider, less than the map itself (2×), so
+/** Zooming in one step makes a circle this much wider, far less than the map itself (2×), so
  * neighbours that touch at first come apart. */
-export const GROWTH = 1.5;
+export const GROWTH = 1.3;
 /** All the circles together cover this much of the box around the area shown. */
 const COVER = 0.12;
 const WIDEST = 30;
@@ -110,15 +110,19 @@ export const radiusAt = (radius: number, base: number, zoom: number) =>
 
 const BELOW = 3;
 const ABOVE = 7;
-/** The same as a style expression; the map is never outside these zooms by more than a little. */
+/**
+ * The same as a style expression; the map is never outside these zooms by more than a little. With
+ * no circles it is the same kind of expression, of nothing: MapLibre throws for as long as it still
+ * draws tiles made for an expression whose place a plain number has taken.
+ */
 export function radiusExpression({
     radius,
     zoom,
-}: Circles): ExpressionSpecification {
+}: Pick<Circles, 'radius' | 'zoom'>): ExpressionSpecification {
     const own = [
         'match',
         ['get', 'code'],
-        ...[...radius].flatMap(([code, r]) => [code, r]),
+        ...(radius.size ? [...radius] : [[-1, 0]]).flat(),
         0,
     ];
     return [
