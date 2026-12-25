@@ -15,6 +15,20 @@
 - Running mates are shown beside the candidates of past elections and, where one has been named, of 2027.
 - Party names in the app are links, and Back returns to the page you were reading.
 
+### What changes on the ground
+- **Vacant seats** are shown as vacant, with since when, the day of the by-election and the notice: on
+  the place's page, in Places, in the legend and on share cards. Migwani ward in Kitui has had no MCA
+  since 6 August 2026 and votes on 12 January 2027. After that day the app says the result is not
+  recorded yet, rather than announcing a vote that is over.
+- **Handbook:** the day voter registration stops (13 May 2027, as IEBC plans it), where to register in the
+  mass registration from 11 January, moving your vote to another place by 12 May, IEBC's other dates
+  for checking your details, and the Malindi High Court ruling on the election date.
+- **`php artisan watch:sources`** looks at the lists of IEBC, the Registrar of Political Parties and
+  Parliament every Monday and reports what is new. It imports and publishes nothing: a person reads the
+  document and updates the data. With `WATCH_MAIL_TO` set, the report is mailed.
+- Senators, woman representatives and MPs were checked against Parliament's lists and the by-election
+  notices, and governors against the Council of Governors' list and news reports: all 431 are right.
+
 ### The map
 - Registered voters are drawn as circles, sized by the number of voters, for counties, constituencies or
   wards. Colouring by a seat can size its circles by voters too.
