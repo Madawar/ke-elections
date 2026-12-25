@@ -1,14 +1,20 @@
 <script setup lang="ts">
-// A party's profile, shown in the panel or sheet like a unit: who the party is (colour, 2022
-// coalition, former names, ORPP registration with its source) and what it holds now, seat by seat
-// across Kenya. The counts are the legend's (lib/party.ts), so they always agree with it.
+// A party's profile, shown in the panel or sheet like a unit: who the party is (2022 coalition,
+// former names, ORPP registration with its source), its record (officials, candidates, disputes,
+// earlier elections) and what it holds now, seat by seat. The counts are the legend's
+// (lib/party.ts), so they always agree with it. For one county or constituency the seats come first.
 import { computed, ref } from 'vue';
+import PartyOfficials from '@/components/party/PartyOfficials.vue';
+import PartyRecord from '@/components/party/PartyRecord.vue';
+import PartyStanding from '@/components/party/PartyStanding.vue';
 import { formatAsOf, siteUrl } from '@/lib/export/format';
 import type { SeatKey } from '@/lib/map/colouring';
 import type { FocusSelection } from '@/lib/map/focus';
 import { SEAT_COLOURS } from '@/lib/map/theme';
 import type { PartyScope } from '@/lib/map/urls';
+import type { NominationsData } from '@/lib/nominations';
 import { partyProfile, scopeChoices } from '@/lib/party';
+import { type PartyRecords, otherParty } from '@/lib/partyRecord';
 import type { SeatsData } from '@/lib/seats';
 import type { UnitIndex } from '@/lib/units';
 
@@ -22,6 +28,11 @@ const props = defineProps<{
     scope?: PartyScope;
     /** The unit the map is focused on, which decides the scopes offered. */
     focus?: FocusSelection | null;
+    /** What is on record about every party; null until it has loaded. */
+    records?: PartyRecords | null;
+    nominations?: NominationsData | null;
+    /** The record could not be fetched. */
+    recordsFailed?: boolean;
 }>();
 const emit = defineEmits<{
     /** The scope switch: the place the numbers should cover (null: all of Kenya). */
@@ -30,6 +41,8 @@ const emit = defineEmits<{
     show: [seat: SeatKey];
     /** "Share party card". */
     share: [];
+    /** "Its alliances": the Alliances page, with this party picked out. */
+    alliances: [abbrev: string];
 }>();
 
 const profile = computed(() =>
@@ -38,6 +51,22 @@ const profile = computed(() =>
         scope: props.scope ?? null,
     }),
 );
+/** A party of past elections that is not among the ones we follow now: it has a record only. */
+const past = computed(() =>
+    profile.value ? null : otherParty(props.records ?? null, props.abbrev),
+);
+const who = computed(() => profile.value ?? past.value);
+const root = ref<HTMLElement | null>(null);
+/** Unfold one dispute and bring it into view. */
+function openDispute(id: string) {
+    const el = root.value?.querySelector<HTMLDetailsElement>(
+        `[data-dispute="${id}"]`,
+    );
+    if (!el) return;
+    el.open = true;
+    el.scrollIntoView({ block: 'start' });
+    el.querySelector('summary')?.focus({ preventScroll: true });
+}
 const choices = computed(() =>
     props.index
         ? scopeChoices(props.index, props.focus ?? null, props.scope ?? null)
@@ -82,8 +111,12 @@ async function copyLink() {
 </script>
 
 <template>
-    <div v-if="profile" class="space-y-5 text-ink">
-        <dl class="space-y-1 text-[14px]">
+    <div v-if="who" ref="root" class="space-y-6 text-ink">
+        <p v-if="past" class="text-[15px]" data-past-party>
+            This party is in our record of past elections only. It holds no seat
+            now.
+        </p>
+        <dl v-if="profile" class="space-y-1 text-[14px]">
             <div v-if="profile.coalition" class="flex gap-2">
                 <dt class="w-28 shrink-0 text-muted-ink">2022 coalition</dt>
                 <dd>{{ profile.coalition }}</dd>
@@ -96,7 +129,7 @@ async function copyLink() {
                         :key="f.abbrev"
                     >
                         <span v-if="i > 0">, </span>
-                        {{ f.abbrev
+                        {{ f.name ?? f.abbrev
                         }}<template v-if="f.effectiveOn">
                             (renamed {{ longDate(f.effectiveOn) }})</template
                         >
@@ -122,7 +155,31 @@ async function copyLink() {
             </div>
         </dl>
 
-        <fieldset v-if="choices.length > 1" data-scope-switch>
+        <PartyStanding
+            v-if="records && profile"
+            :abbrev="who.abbrev"
+            :records="records"
+            :nominations="nominations ?? null"
+            :brief="profile.scope !== null"
+            @dispute="openDispute"
+        />
+        <p
+            v-else-if="recordsFailed && !records"
+            class="text-[14px] text-muted-ink"
+            data-records-failed
+        >
+            The party’s officials, disputes and earlier elections have not
+            loaded. Connect to the internet and open this page again.
+        </p>
+
+        <!-- For one place its numbers come first; across Kenya, who leads the party. -->
+        <PartyOfficials
+            v-if="records && profile && !profile.scope"
+            :abbrev="who.abbrev"
+            :records="records"
+        />
+
+        <fieldset v-if="profile && choices.length > 1" data-scope-switch>
             <legend class="mb-1 text-[15px] font-semibold">Numbers for</legend>
             <div class="flex flex-wrap gap-1.5">
                 <button
@@ -144,7 +201,7 @@ async function copyLink() {
             </div>
         </fieldset>
 
-        <section>
+        <section v-if="profile" data-seats-now>
             <h3 class="mb-1 text-[15px] font-semibold">Seats held now</h3>
             <p class="mb-2 text-[13px] text-muted-ink">
                 <template v-if="profile.scope"
@@ -217,7 +274,7 @@ async function copyLink() {
                     >
                         <div class="min-w-0 flex-1">
                             <p
-                                class="flex items-baseline justify-between gap-2 text-[15px] font-semibold whitespace-nowrap"
+                                class="flex flex-wrap items-baseline justify-between gap-x-1 text-[15px] font-semibold tracking-tight"
                             >
                                 <span>Total elected seats</span>
                                 <span class="tabular-nums">{{
@@ -231,7 +288,12 @@ async function copyLink() {
                             >
                                 <div
                                     data-bar
-                                    class="h-full rounded-[2px] min-w-0.5"
+                                    class="h-full rounded-[2px]"
+                                    :class="
+                                        profile.elected.count > 0
+                                            ? 'min-w-0.5'
+                                            : ''
+                                    "
                                     :style="{
                                         width: widthOf(profile.elected),
                                         background: profile.colour,
@@ -251,7 +313,7 @@ async function copyLink() {
             <p v-else class="text-[15px] text-muted-ink">No current seats</p>
         </section>
 
-        <section v-if="profile.topCounties.length" data-top-counties>
+        <section v-if="profile?.topCounties.length" data-top-counties>
             <h3 class="mb-1 text-[15px] font-semibold">
                 Where it holds the most MCA seats
             </h3>
@@ -267,7 +329,21 @@ async function copyLink() {
             </ul>
         </section>
 
-        <div v-if="profile.heldAnywhere">
+        <PartyOfficials
+            v-if="records && profile?.scope"
+            :abbrev="who.abbrev"
+            :records="records"
+        />
+        <PartyRecord
+            v-if="records"
+            :abbrev="who.abbrev"
+            :name="who.name"
+            :records="records"
+            :scoped="Boolean(profile?.scope)"
+            @alliances="(p) => emit('alliances', p)"
+        />
+
+        <div v-if="profile?.heldAnywhere">
             <button
                 type="button"
                 data-share-card
@@ -291,7 +367,7 @@ async function copyLink() {
             </p>
         </div>
 
-        <p class="text-[12px] text-muted-ink">
+        <p v-if="profile" class="text-[12px] text-muted-ink">
             Seats: {{ profile.source
             }}{{ asOf ? `. Data as of ${asOf}` : '' }}.
             <template v-if="profile.registration?.sourceName"
@@ -302,6 +378,10 @@ async function copyLink() {
         </p>
     </div>
     <p v-else class="text-[15px] text-muted-ink">
-        This party is not in the data.
+        {{
+            records || recordsFailed
+                ? 'This party is not in the data.'
+                : 'Loading the party’s record'
+        }}
     </p>
 </template>

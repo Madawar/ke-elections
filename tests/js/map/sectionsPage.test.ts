@@ -29,6 +29,7 @@ vi.mock('@/components/map/MapView.vue', () => ({
 }));
 
 import { router } from '@inertiajs/vue3';
+import ElectionsView from '@/components/elections/ElectionsView.vue';
 import ShareViewDialog from '@/components/export/ShareViewDialog.vue';
 import NumbersView from '@/components/numbers/NumbersView.vue';
 import BottomSheet from '@/components/map/BottomSheet.vue';
@@ -40,7 +41,8 @@ import { scopeLineFor } from '@/lib/export/viewState';
 import type { Colouring } from '@/lib/map/colouring';
 import { installPopStateGate } from '@/lib/map/history';
 import Map from '@/pages/Map.vue';
-import { NOMINATIONS } from '../fixtures/elections';
+import { ELECTIONS, NOMINATIONS } from '../fixtures/elections';
+import { RECORDS } from '../fixtures/parties';
 import { REGISTER } from '../fixtures/register';
 import { LEADERS_SEATS } from '../leadersFixtures';
 
@@ -58,6 +60,8 @@ const fakeFetch = (url: string) =>
                 ? boundaries('units.json')
                 : url.includes('manifest.json')
                   ? boundaries('manifest.json')
+                  : url.includes('parties.json')
+                    ? JSON.stringify(RECORDS)
                   : url.includes('stats.json')
                     ? JSON.stringify(REGISTER)
                     : url.includes('seats.json')
@@ -84,12 +88,16 @@ async function browserGo(to: number) {
     window.dispatchEvent(new PopStateEvent('popstate'));
     await flushPromises();
 }
-async function mountPage(path = '/', unit: object | null = null) {
+async function mountPage(
+    path = '/',
+    unit: object | null = null,
+    party: object | null = null,
+) {
     entries = [path];
     at = 0;
     setLocation(path);
     const w = mount(Map, {
-        props: { unit: unit as never },
+        props: { unit: unit as never, party: party as never },
         attachTo: document.body,
     });
     await vi.waitFor(() => expect(w.find('h1').text()).not.toBe(''));
@@ -386,6 +394,55 @@ describe('the sections of the app', () => {
         // The map is in sight again once the page is left.
         await tab(w, 'map');
         expect(w.getComponent(BottomSheet).props('snap')).not.toBe('full');
+    });
+
+    describe('a party that is only in past results', () => {
+        const withRecords = () =>
+            vi.stubGlobal(
+                'fetch',
+                vi.fn((url: string) => {
+                    const body = url.includes('seats.json')
+                        ? LEADERS_SEATS
+                        : url.includes('parties.json')
+                          ? RECORDS
+                          : url.includes('elections.json')
+                            ? ELECTIONS
+                            : null;
+                    return body
+                        ? Promise.resolve(new Response(JSON.stringify(body)))
+                        : fakeFetch(url);
+                }),
+            );
+
+        it('has a page from its address, even one saved without its name', async () => {
+            withRecords();
+            const w = await mountPage('/party/tna', null, {
+                abbrev: 'tna',
+                name: '',
+            });
+            await vi.waitFor(() =>
+                expect(title(w)).toBe('Sample Party of 2013'),
+            );
+            expect(w.find('[data-past-party]').exists()).toBe(true);
+            expect(path()).toBe('/party/tna');
+        });
+
+        it('leads to its alliances, and back', async () => {
+            withRecords();
+            const w = await mountPage('/party/uda', null, {
+                abbrev: 'UDA',
+                name: 'United Democratic Alliance',
+            });
+            const link = await vi.waitFor(() => w.get('[data-alliances]'));
+            await link.trigger('click');
+            await flushPromises();
+            expect(path()).toBe('/?view=alliances');
+            expect(w.getComponent(ElectionsView).props('follow')).toBe('UDA');
+            window.history.back();
+            await flushPromises();
+            expect(path()).toBe('/party/uda');
+            expect(title(w)).toBe('United Democratic Alliance');
+        });
     });
 
     it('shares the numbers of the place on show', async () => {

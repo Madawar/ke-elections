@@ -27,6 +27,12 @@ import {
     racesIn,
 } from '@/lib/nominations';
 import { findParty } from '@/lib/party';
+import {
+    type PartyRecords,
+    runningMate,
+    runningMateText,
+    sourceOf,
+} from '@/lib/partyRecord';
 import { type SeatsData, currentHolder } from '@/lib/seats';
 import type { Contest } from '@/lib/elections';
 import type { Unit, UnitIndex } from '@/lib/units';
@@ -36,6 +42,7 @@ const props = defineProps<{
     index: UnitIndex;
     seats: SeatsData;
     nominations: NominationsData | null;
+    records: PartyRecords | null;
     contests: readonly Contest[];
     unit: Unit | null;
 }>();
@@ -88,6 +95,11 @@ const races = computed(() =>
         };
     }),
 );
+/** Only where somebody has named one: a line saying "not yet" under every name would say nothing. */
+const ticketOf = (n: Nominee) =>
+    n.seat === 'president'
+        ? runningMate(props.records, ELECTION_DAY, n.name)
+        : undefined;
 const partyOf = (n: Nominee) => n.party_name ?? 'party not recorded yet';
 const evidence = (n: Nominee) => [
     `${STATUS_LABEL[n.status]}${n.on ? ` on ${formatAsOf(n.on)}` : ''}: `,
@@ -222,6 +234,22 @@ const checked = computed(() => formatAsOf(props.nominations?.checked_on));
                                 <p v-if="n.notes" class="text-[13px]">
                                     {{ n.notes }}
                                 </p>
+                                <template v-if="ticketOf(n)">
+                                    <p class="text-[13px]" data-running-mate>
+                                        {{
+                                            runningMateText(
+                                                records,
+                                                n,
+                                                ELECTION_DAY,
+                                            )
+                                        }}
+                                        {{ ticketOf(n)!.notes }}
+                                    </p>
+                                    <SourceNote
+                                        class="!text-[13px]"
+                                        :parts="sourceOf(ticketOf(n)!)"
+                                    />
+                                </template>
                             </li>
                         </ul>
                         <p v-else class="mt-1 text-[14px]">

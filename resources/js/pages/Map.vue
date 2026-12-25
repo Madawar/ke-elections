@@ -110,6 +110,12 @@ import {
     findParty,
     scopeFor,
 } from '@/lib/party';
+import {
+    type PartyRecords,
+    loadPartyRecords,
+    otherParty,
+} from '@/lib/partyRecord';
+import { type NominationsData, loadNominations } from '@/lib/nominations';
 import { parsePartyPath } from '@/lib/map/urls';
 import {
     type SeatsData,
@@ -250,7 +256,11 @@ onMounted(async () => {
         // `?view=numbers` (a link, a reload, or an installed app's shortcut) opens that section.
         tab.value = tabPageFrom(location.pathname + location.search) ?? tab.value;
         // ... and opens that party's profile (one the data does not have shows the map).
-        if (props.party) showParty(props.party.abbrev, linked);
+        if (props.party && !showParty(props.party.abbrev, linked)) {
+            await loadRecords();
+            if (disposed) return;
+            showParty(props.party.abbrev, linked);
+        }
         loadStats()
             .then((s) => {
                 if (!disposed) stats.value = s;
@@ -857,6 +867,7 @@ function onTab(next: View) {
     }
     outsideHint.value?.dismiss();
     onboarding.value?.dismissTip();
+    if (next !== 'alliances') followParty.value = null;
     tab.value = next;
     const focus = focusOf(selection.value);
     if (next === 'map') focusHistory?.closePage(focus);
@@ -875,8 +886,56 @@ function showStatOnMap(stat: StatKey, level?: MapLevel) {
 }
 
 // ---- party profile ------------------------------------------------------------------------
+// What is on record about the parties, fetched when a party or the Elections section is first opened.
+const partyRecords = shallowRef<PartyRecords | null>(null);
+const partyNominations = shallowRef<NominationsData | null>(null);
+const recordsFailed = ref(false);
+async function loadRecords() {
+    recordsFailed.value = false;
+    await Promise.all([
+        partyRecords.value ??
+            loadPartyRecords().then(
+                (d) => (partyRecords.value = d),
+                (e) => {
+                    recordsFailed.value = true;
+                    console.error(e);
+                },
+            ),
+        partyNominations.value ??
+            loadNominations().then(
+                (d) => (partyNominations.value = d),
+                console.error,
+            ),
+    ]);
+}
+watch(
+    [partyAbbrev, electionsPage],
+    ([party, page]) => {
+        if (party || page) void loadRecords();
+    },
+    { immediate: true },
+);
+/** One of the app's parties, or one that is only in past results (the server's page names it too). */
+function knownParty(
+    abbrev: string,
+): { abbrev: string; name: string } | undefined {
+    const fromServer = props.party?.name ? props.party : undefined;
+    return (
+        findParty(seats.value, abbrev) ??
+        otherParty(partyRecords.value, abbrev) ??
+        (fromServer?.abbrev.toLowerCase() === abbrev.toLowerCase()
+            ? fromServer
+            : undefined)
+    );
+}
+/** "Its alliances" on a party's page: the Alliances page opens with that party picked out. */
+const followParty = ref<string | null>(null);
+function openAlliances(abbrev: string) {
+    followParty.value = abbrev;
+    onTab('alliances');
+}
 const partyTitle = (abbrev: string, scope: PartyScope) => {
-    const party = findParty(seats.value, abbrev);
+    const party = knownParty(abbrev);
     const where = scope && index.value?.get(scope.level, scope.code)?.n;
     return party
         ? `${party.name} (${party.abbrev})${where ? ` in ${where}` : ''} — Kenya Electoral Map`
@@ -887,7 +946,7 @@ const partyTitle = (abbrev: string, scope: PartyScope) => {
  * constituency of the data (anything else is all of Kenya). False for an unknown party.
  */
 function showParty(abbrev: string, scope: PartyScope = null): boolean {
-    const party = findParty(seats.value, abbrev);
+    const party = knownParty(abbrev);
     if (!party) return false;
     const known = scope && index.value?.get(scope.level, scope.code);
     view.value = 'unit';
@@ -896,7 +955,9 @@ function showParty(abbrev: string, scope: PartyScope = null): boolean {
     partyScope.value = known ? scope : null;
     document.title =
         partyTitle(party.abbrev, partyScope.value) ?? document.title;
-    announce.value = `${party.name}: seats held now${known ? ` in ${known.n}` : ''}.`;
+    announce.value = findParty(seats.value, party.abbrev)
+        ? `${party.name}: seats held now${known ? ` in ${known.n}` : ''}.`
+        : `${party.name}: past elections.`;
     if (!isDesktop.value && snap.value === 'peek') snap.value = 'half';
     return true;
 }
@@ -1128,7 +1189,7 @@ function serverUnitOf(focus: FocusSelection | null): ServerUnit {
     };
 }
 function serverPartyOf(slug: string | undefined): ServerParty {
-    const party = slug ? findParty(loadedSeats.value, slug) : undefined;
+    const party = slug ? knownParty(slug) : undefined;
     return party ? { abbrev: party.abbrev, name: party.name } : null;
 }
 const visit = (
@@ -1368,7 +1429,7 @@ function onHover(p: Picked | null, point: { x: number; y: number }) {
 
 const partyName = computed(() =>
     partyAbbrev.value
-        ? (findParty(seats.value, partyAbbrev.value)?.name ?? partyAbbrev.value)
+        ? (knownParty(partyAbbrev.value)?.name ?? partyAbbrev.value)
         : null,
 );
 const title = computed(
@@ -1827,6 +1888,8 @@ const showView = (v: typeof view.value) => {
                     :theme="theme"
                     :unit="selection"
                     :outlines-url="fileUrl(manifest, 'county-outlines.json')"
+                    :records="partyRecords"
+                    :follow="followParty"
                     @page="onTab"
                     @go="pickInNumbers"
                     @places="onTab('places')"
@@ -1867,7 +1930,11 @@ const showView = (v: typeof view.value) => {
                     :index="index"
                     :scope="partyScope"
                     :focus="focusOf(selection)"
+                    :records="partyRecords"
+                    :nominations="partyNominations"
+                    :records-failed="recordsFailed"
                     @scope="setPartyScope"
+                    @alliances="openAlliances"
                     @show="showPartyOnMap"
                     @share="shareParty"
                 />

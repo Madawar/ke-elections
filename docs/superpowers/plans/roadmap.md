@@ -62,6 +62,14 @@ Local execution ledgers are gitignored and deleted when a feature finishes.
     proof for them (`docs/research/nominations/sources_live.md`): no "leading", no projections, no
     winner before IEBC's declaring form.
 
+- **A record of every party** (after v0.6.0): officials, presidential candidates with their running
+  mates, earlier elections, and disputes step by step, on each party's page. Research in
+  `docs/research/parties`.
+  - **To do as 2027 goes on:** recheck the officials, running mates and disputes with the nominations, and
+    after every party conference or tribunal ruling. The Registrar publishes no list of officials.
+    Changes of officials are gazetted for 7 days of objections, and no such notice could be read
+    directly: if somebody can open them, use them as the source.
+
 ## Queue, in order (owner priorities as of 2026-11-27)
 1. **All eight share formats.** The owner said, 2026-11-27: "I loved all."
    - **Done in v0.4.0:** formats 1, 5, 6 and 8 (`2026-11-27-share-formats.md`).

@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased
+
+### A record of every party
+- A party's page now says who leads it (leader, deputies, chair, secretary general, treasurer), who it
+  has for president in 2027 and with which running mate, and what it did at the elections of 2013, 2017
+  and 2022. An office nobody has confirmed is left out, and one the party has not confirmed yet says so.
+- **Disputes, step by step:** nine of them, from the name Linda Mwananchi and who leads what in Linda
+  Mwananchi Movement and The Mwananchi Party to ODM's secretary general and ANC's merger into UDA. Each
+  gives the question, every side in its own words, the dated steps and what nobody has decided, each
+  with its source. The same record is on the page of every party in it.
+- Parties of past elections (TNA, URP, UDF and others) have a page too, and an old abbreviation leads to
+  the party's page of today. Muungano Party is The Mwananchi Party since 10 September 2026.
+- Running mates are shown beside the candidates of past elections and, where one has been named, of 2027.
+- Party names in the app are links, and Back returns to the page you were reading.
+
+### The map
+- Registered voters are drawn as circles, sized by the number of voters, for counties, constituencies or
+  wards. Colouring by a seat can size its circles by voters too.
+
 ## 0.6.0, 25 December 2026
 
 ### Elections, a fifth section

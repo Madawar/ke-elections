@@ -14,6 +14,7 @@ import type { MapLevel } from '@/lib/map/levels';
 import type { ThemeName } from '@/lib/map/theme';
 import { LEVEL_PLURAL } from '@/lib/places';
 import { flowColours } from '@/lib/seatFlow';
+import type { PartyRecords } from '@/lib/partyRecord';
 import type { SeatsData } from '@/lib/seats';
 import type { Unit, UnitIndex } from '@/lib/units';
 import PresidentialResult from './PresidentialResult.vue';
@@ -30,6 +31,7 @@ const props = defineProps<{
     outlines: CountyOutlines | null;
     theme: ThemeName;
     unit: Unit | null;
+    records?: PartyRecords | null;
 }>();
 const emit = defineEmits<{ go: [unit: Unit | null] }>();
 
@@ -173,6 +175,7 @@ watch(choices, (c) => {
                 :election="election"
                 :county="county?.c ?? null"
                 :name="countyName"
+                :records="records"
             />
         </section>
 

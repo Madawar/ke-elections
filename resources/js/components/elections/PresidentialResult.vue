@@ -11,6 +11,7 @@ import {
     resultIn,
 } from '@/lib/elections';
 import { formatAsOf } from '@/lib/export/format';
+import { type PartyRecords, runningMate } from '@/lib/partyRecord';
 import { fmt } from '@/lib/stats';
 
 const props = defineProps<{
@@ -18,7 +19,11 @@ const props = defineProps<{
     /** The county, or null for all of Kenya. */
     county: number | null;
     name: string;
+    /** Who stood beside each candidate; the result does without until it has loaded. */
+    records?: PartyRecords | null;
 }>();
+const mateOf = (candidate: string) =>
+    runningMate(props.records ?? null, props.election.date, candidate);
 
 const result = computed(() => resultIn(props.election, props.county));
 const notes = computed(() => notesFor(props.election.date, props.county));
@@ -40,6 +45,11 @@ const day = computed(() => formatAsOf(props.election.date));
                                 :abbrev="r.party"
                                 class="text-[13px] text-muted-ink"
                                 >{{ r.party_name }}</PartyLink
+                            ><span
+                                v-if="mateOf(r.name)"
+                                class="block text-[13px] text-muted-ink"
+                                data-with
+                                >with {{ mateOf(r.name)!.running_mate }}</span
                             >
                         </span>
                         <span

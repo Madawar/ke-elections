@@ -17,6 +17,8 @@ import type { Unit, UnitIndex } from './units';
 /** A former abbreviation from a rename (the ORPP register), with the date it took effect. */
 export interface FormerName {
     abbrev: string;
+    /** The full name the party had, when we have it. */
+    name?: string | null;
     effective_on: string | null;
 }
 

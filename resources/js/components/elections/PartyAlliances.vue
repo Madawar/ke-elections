@@ -18,6 +18,7 @@ import {
 import type { Alliance, AllianceKind, ElectionsData } from '@/lib/elections';
 import { formatAsOf } from '@/lib/export/format';
 import { todayInKenya } from '@/lib/handbook';
+import { findParty } from '@/lib/party';
 import type { SeatsData } from '@/lib/seats';
 import type { Part } from '@/lib/sources';
 import AllianceThreads from './AllianceThreads.vue';
@@ -27,6 +28,8 @@ const props = defineProps<{
     seats: SeatsData;
     /** The day the research was last checked: "now" is as of that day. */
     checkedOn: string | null;
+    /** The party to pick out at first: the page was opened from that party's own. */
+    follow?: string | null;
 }>();
 
 const today = ref(todayInKenya());
@@ -62,6 +65,13 @@ const options = computed(() => {
         .sort((a, b) => a.name.localeCompare(b.name));
 });
 const picked = ref('');
+watch(
+    () => props.follow,
+    (p) => {
+        if (p && options.value.some((o) => o.party === p)) picked.value = p;
+    },
+    { immediate: true },
+);
 const party = computed(() => picked.value || null);
 
 /** The chosen party's own story, one line per election. */
@@ -101,7 +111,10 @@ const story = computed(() => {
             (c.now && alliance?.short_name_now) || alliance?.short_name;
         const election = props.elections.winners[i];
         const seats = election
-            ? Object.values(election.seats.mp).filter((w) => w[1] === p).length
+            ? Object.values(election.seats.mp).filter(
+                  // The results have the abbreviation it had then.
+                  (w) => (findParty(props.seats, w[1])?.abbrev ?? w[1]) === p,
+              ).length
             : null;
         lines.push({
             when,
