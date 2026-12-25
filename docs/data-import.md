@@ -86,7 +86,7 @@ abbrev,name,status,coalition_2022,renamed_from,renamed_on,orpp_colours_text,sour
 ### holders (office holders, such as the 2022 results)
 
 ```
-seat,unit_level,unit_code,unit_name_in_source,holder_name,party_abbrev,party_name_in_source,basis,started_on,ended_on,confidence,source_url,notes
+seat,unit_level,unit_code,unit_name_in_source,holder_name,party_abbrev,party_name_in_source,basis,started_on,ended_on,confidence,source_url,notes[,by_election_on,vacancy_source_url]
 ```
 
 | seat | unit_level | unit_code |
@@ -104,6 +104,10 @@ seat,unit_level,unit_code,unit_name_in_source,holder_name,party_abbrev,party_nam
   seat (Constitution Art. 182).
 - `ended_on`: leave it empty for a sitting holder. If you fill it in, it must be on or after
   `started_on`.
+- **A vacant seat:** end the last term on the day the seat fell vacant and add no new row. The app then
+  says "Vacant since" that day. `vacancy_source_url` is the notice of the vacancy, and
+  `by_election_on` the day of the by-election once it is gazetted. When that day has passed the app
+  says that the result is not recorded yet, until the winner's row is imported.
 - `confidence`: `high`, `medium` or `low`.
 - `unit_name_in_source` and `party_name_in_source`: copied from the source, for the
   reviewer. If the unit name doesn't loosely match the gazette name, you get a WARNING but
@@ -331,6 +335,8 @@ max-age=300` with an ETag). It sends no cookies. It returns:
 - `data_as_of`: the date the data describes: the latest `started_on` or `ended_on` among all
   office holders, or `null` when there are none.
 - `holders`: current terms only.
+- `vacancies`: elected seats whose last term has ended with nobody recorded after it:
+  `{"seat", "level", "code", "since", "by_election_on", "source_url"}`.
 - Independents are counted under `IND`, which is added to `parties` when an independent
   holds a seat.
 - `totals`: has an entry for every seat type.

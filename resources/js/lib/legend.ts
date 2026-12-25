@@ -15,9 +15,11 @@ import {
     legendTitle,
     seatLegend,
     seatSources,
+    seatVacancies,
     type SeatsData,
 } from './seats';
 import type { Part } from './sources';
+import { awaitingResult, vacancyLine, vacantCount } from './vacancy';
 
 export interface LegendRow {
     key: string;
@@ -140,6 +142,13 @@ export function buildLegend(
         ...on.map((r) => r.label),
         ...[...chosen].filter((a) => !covered.has(a)),
     ];
+    // Seats nobody holds are in no row: say so, or the counts would seem to be short.
+    const vacancies = seatVacancies(seats, seat, scope?.codes);
+    const empty =
+        scope?.codes.size === 1 && seat !== COUNTY_SEATS && vacancies.length
+            ? vacancyLine(vacancies[0])
+            : vacantCount(vacancies.filter((v) => !awaitingResult(v)).length) ||
+              (mapped.length ? '' : 'No approved holder for this seat yet.');
     return {
         title: legendTitle(label, scope?.unitName, showing, subject),
         chipLabel: `${subject}${showing.length ? `: ${showing.length > 3 ? `${showing.length} parties` : showing.join(', ')}` : ''}`,
@@ -148,7 +157,7 @@ export function buildLegend(
         highlighted: on.map((r) => r.key),
         showing,
         filtered: chosen.size > 0,
-        note: `${seat === COUNTY_SEATS ? `${COUNTY_SEATS_NOTE} ` : ''}${mapped.length ? '' : 'No approved holder for this seat yet. '}Elected 2022, with changes since. Source: ${source}${asOf ? `, as of ${asOf}` : ''}`,
+        note: `${seat === COUNTY_SEATS ? `${COUNTY_SEATS_NOTE} ` : ''}${empty ? `${empty} ` : ''}Elected 2022, with changes since. Source: ${source}${asOf ? `, as of ${asOf}` : ''}`,
     };
 }
 

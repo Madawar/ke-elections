@@ -6,12 +6,13 @@ use App\Enums\Seat;
 use App\Models\ImportBatch;
 use App\Models\OfficeHolder;
 use App\Models\Party;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use stdClass;
 
 /**
- * GET /data/seats.json: current office holders, parties and seat/chamber totals for the
- * public map. Public and cacheable. Independents are reported under the party "IND".
+ * GET /data/seats.json: current office holders, vacant seats, parties and seat/chamber totals for
+ * the public map. Public and cacheable. Independents are reported under the party "IND".
  * Chamber counts exclude the Speakers (they are not office_holders seats).
  */
 class SeatsController
@@ -82,12 +83,41 @@ class SeatsController
             'data_as_of' => $dataAsOf ? substr((string) $dataAsOf, 0, 10) : null,
             'parties' => $partyList,
             'holders' => $holders,
+            'vacancies' => $this->vacancies($current),
             'totals' => $totals,
             'chambers' => [
                 'national_assembly' => $chamber(Seat::nationalAssembly()),
                 'senate' => $chamber(Seat::senate()),
             ],
         ]);
+    }
+
+    /**
+     * The elected seats nobody holds because the last term ended and no successor is recorded: since
+     * when, the by-election if one is set, and the notice. A vacant seat is in no party's count.
+     *
+     * @param  Collection<int, OfficeHolder>  $current
+     * @return list<array{seat:string,level:string,code:int,since:string,by_election_on:string|null,source_url:string|null}>
+     */
+    private function vacancies(Collection $current): array
+    {
+        $unit = fn (OfficeHolder $h) => "{$h->seat}|{$h->unit_code}";
+        $nominated = array_filter(Seat::cases(), fn (Seat $s) => $s->isNominated());
+
+        return OfficeHolder::query()->whereNotNull('ended_on')
+            ->whereNotIn('seat', array_map(fn (Seat $s) => $s->value, $nominated))
+            ->orderBy('seat')->orderBy('unit_code')->orderBy('started_on')
+            ->get()
+            ->keyBy($unit) // the last term of each seat
+            ->diffKeys($current->keyBy($unit))
+            ->map(fn (OfficeHolder $h) => [
+                'seat' => $h->seat,
+                'level' => $h->unit_level,
+                'code' => $h->unit_code,
+                'since' => $h->ended_on->format('Y-m-d'),
+                'by_election_on' => $h->by_election_on?->format('Y-m-d'),
+                'source_url' => $h->vacancy_source_url,
+            ])->values()->all();
     }
 
     /**

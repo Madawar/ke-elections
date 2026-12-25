@@ -13,6 +13,7 @@ import { patternId } from './map/stripes';
 import type { MapLevel } from './map/levels';
 import { OTHER, THEMES } from './map/theme';
 import type { Unit, UnitIndex } from './units';
+import { type Vacancy, vacantNow } from './vacancy';
 
 /** A former abbreviation from a rename (the ORPP register), with the date it took effect. */
 export interface FormerName {
@@ -51,6 +52,8 @@ export interface SeatsData {
     data_as_of?: string | null;
     parties: Party[];
     holders: Holder[];
+    /** Elected seats whose last term ended with nobody recorded after it (lib/vacancy.ts). */
+    vacancies?: Vacancy[];
     totals: Record<string, Record<string, number>>;
     chambers: {
         national_assembly: Record<string, number>;
@@ -62,6 +65,7 @@ export const EMPTY_SEATS: SeatsData = {
     as_of: null,
     parties: [],
     holders: [],
+    vacancies: [],
     totals: {},
     chambers: { national_assembly: {}, senate: {} },
 };
@@ -220,8 +224,9 @@ export function countySeatsColouring(
     };
 }
 
-/** The badge of a constituency with no approved MP. */
+/** The badge of a constituency with no approved MP, and of one whose seat is vacant. */
 export const MP_NO_DATA = 'MP: no data';
+export const MP_VACANT = 'MP: vacant';
 
 /**
  * The MP outlines over the MCA wards: each constituency's outline in its MP's party colour, from
@@ -249,6 +254,8 @@ export function mpOutline(
             `MP: ${h.party === INDEPENDENT ? 'Independent' : h.party}`,
         );
     }
+    for (const v of vacantNow(data, (seat) => seat === 'mp'))
+        badges.set(v.code, MP_VACANT);
     return {
         colours: lines,
         fallback: opts.noData,
@@ -259,8 +266,8 @@ export function mpOutline(
 
 /**
  * The second line of each ward's label: the MCA's name exactly as the data spells it, then the
- * party's abbreviation in brackets. A ward with no approved MCA has no line: it shows its name
- * alone.
+ * party's abbreviation in brackets, or "Vacant". A ward with no approved MCA has no line: it shows
+ * its name alone.
  */
 export function mcaNameLines(data: SeatsData): Map<number, string> {
     const out = new Map<number, string>();
@@ -272,6 +279,8 @@ export function mcaNameLines(data: SeatsData): Map<number, string> {
                     ? `${h.name} (${h.party === INDEPENDENT ? 'Independent' : h.party})`
                     : h.name,
             );
+    for (const v of vacantNow(data, (seat) => seat === 'mca'))
+        out.set(v.code, 'Vacant');
     return out;
 }
 
@@ -324,24 +333,43 @@ export const legendTitle = (
     return `${base}: showing ${showing.length > 3 ? `${showing.length} parties` : showing.join(', ')}`;
 };
 
+/** Whether a legend for this seat, or for the three county seats together, counts a seat. */
+const countsSeat =
+    (seat: Holder['seat'] | typeof COUNTY_SEATS) =>
+    (s: Holder['seat']): boolean =>
+        seat === COUNTY_SEATS
+            ? (COUNTY_SEAT_KEYS as readonly string[]).includes(s)
+            : s === seat;
+
+/** The recorded vacancies among the seats a legend covers, by-election held or not. */
+export const seatVacancies = (
+    data: SeatsData,
+    seat: Holder['seat'] | typeof COUNTY_SEATS,
+    scope?: Set<number> | null,
+): Vacancy[] =>
+    (data.vacancies ?? []).filter(
+        (v) => countsSeat(seat)(v.seat) && (!scope || scope.has(v.code)),
+    );
+
 /**
- * The source links of the holders a legend counts (the same holders as `seatLegend`), so the
- * legend's source line names where its numbers come from.
+ * The source links of the holders a legend counts (the same holders as `seatLegend`) and of the
+ * vacancies among its seats, so the legend's source line names where its numbers come from.
  */
 export function seatSources(
     data: SeatsData,
     seat: Holder['seat'] | typeof COUNTY_SEATS,
     scope?: Set<number> | null,
 ): string[] {
-    const counted = (s: Holder['seat']) =>
-        seat === COUNTY_SEATS
-            ? (COUNTY_SEAT_KEYS as readonly string[]).includes(s)
-            : s === seat;
-    return data.holders
-        .filter(
-            (h) => counted(h.seat) && h.party && (!scope || scope.has(h.code)),
-        )
-        .map((h) => h.source_url);
+    const counted = countsSeat(seat);
+    return [
+        ...data.holders
+            .filter(
+                (h) =>
+                    counted(h.seat) && h.party && (!scope || scope.has(h.code)),
+            )
+            .map((h) => h.source_url),
+        ...seatVacancies(data, seat, scope).flatMap((v) => v.source_url ?? []),
+    ];
 }
 
 /**
@@ -357,10 +385,7 @@ export function seatLegend(
     const names = new Map(data.parties.map((p) => [p.abbrev, p.name]));
     const counts = new Map<string, number>();
     // "County seats" counts the three county-wide seats together.
-    const counted = (s: Holder['seat']) =>
-        seat === COUNTY_SEATS
-            ? (COUNTY_SEAT_KEYS as readonly string[]).includes(s)
-            : s === seat;
+    const counted = countsSeat(seat);
     for (const h of data.holders)
         if (counted(h.seat) && h.party && (!scope || scope.has(h.code)))
             counts.set(h.party, (counts.get(h.party) ?? 0) + 1);

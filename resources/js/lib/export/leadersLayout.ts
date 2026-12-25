@@ -27,6 +27,7 @@ import {
 } from './viewLayout';
 import { type LeaderRow, type LeaderSeat, leaderColour } from '@/lib/leaders';
 import { THEMES } from '@/lib/map/theme';
+import { NO_HOLDER, vacancyLine } from '@/lib/vacancy';
 
 export type LeaderText = TextItem & {
     role: 'seat' | 'name' | 'party' | 'meta' | 'empty';
@@ -46,7 +47,7 @@ export interface McaMixLayout {
     box: Box;
     /** "MCAs in 6 wards: ODM 3, UDA 3", on a second line when one is too narrow. */
     label: TextItem[];
-    /** One part per party, largest first, then the wards with no approved MCA. */
+    /** One part per party, largest first, then the wards with no MCA (vacant, or none approved). */
     bar: (Box & { colour: string; key: string })[];
 }
 
@@ -193,7 +194,14 @@ function block(
         }
     } else {
         at += Math.round(f.name * 0.12);
-        put('empty', 'No approved data yet', Math.round(f.name * 0.8), 'muted', 600, 1.15);
+        put(
+            'empty',
+            row.vacancy ? vacancyLine(row.vacancy) : NO_HOLDER,
+            Math.round(f.name * (row.vacancy ? 0.62 : 0.8)),
+            'muted',
+            600,
+            1.15,
+        );
     }
     const bottom = at + Math.round(f.sub * 0.35);
     return {

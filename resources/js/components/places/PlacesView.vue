@@ -29,6 +29,7 @@ import {
     measuresAt,
 } from '@/lib/stats';
 import type { Unit, UnitIndex } from '@/lib/units';
+import { midSentence, vacancyShort } from '@/lib/vacancy';
 import SourceNote from '@/components/sources/SourceNote.vue';
 import SelectField from './SelectField.vue';
 
@@ -469,7 +470,9 @@ const hasFigures = computed(() => measures.value.length > 0);
                     </span>
                     <span
                         class="mt-1 block text-[13px] text-muted-ink"
-                        :class="r.parents || r.holder ? '' : 'hidden'"
+                        :class="
+                            r.parents || r.holder || r.vacancy ? '' : 'hidden'
+                        "
                     >
                         <span v-if="r.parents">{{ r.parents }}</span>
                         <span v-if="r.holder" class="flex items-center gap-1.5">
@@ -491,6 +494,10 @@ const hasFigures = computed(() => measures.value.length > 0);
                                 }}</span
                             >
                         </span>
+                        <span v-else-if="r.vacancy" class="block"
+                            >{{ seatLabel }}
+                            {{ midSentence(vacancyShort(r.vacancy)) }}</span
+                        >
                     </span>
                 </button>
             </li>

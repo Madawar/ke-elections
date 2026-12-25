@@ -57,7 +57,9 @@ const asOf = computed(
 // Credit the sites the shown holders actually come from.
 const source = computed(() =>
     sourceLine(
-        rows.value.flatMap((r) => (r.holder ? [r.holder.sourceUrl] : [])),
+        rows.value.flatMap(
+            (r) => r.holder?.sourceUrl ?? r.vacancy?.source_url ?? [],
+        ),
     ),
 );
 const name = computed(() => `${props.unit.n} ${LEVEL[props.unit.l]}`);

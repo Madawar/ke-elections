@@ -29,6 +29,12 @@ import {
 } from '@/lib/seats';
 import { SEAT_TITLE } from '@/lib/search';
 import type { Level, UnitIndex } from '@/lib/units';
+import {
+    type Vacancy,
+    midSentence,
+    vacancyOf,
+    vacancyShort,
+} from '@/lib/vacancy';
 import { formatAsOf, joinSources, sourceLine, sourceParts } from './format';
 import { type SeatMix, seatMix } from './seatMix';
 
@@ -143,6 +149,8 @@ export interface SingleSeat {
         since: string | null;
         source: string;
     } | null;
+    /** Set when nobody holds the seat because the last term ended. */
+    vacancy?: Vacancy;
 }
 
 export type ViewState = PartyView;
@@ -337,10 +345,6 @@ export function snapshotView({
 
     const focusUnit = focus ? index.get(focus.level, focus.code) : undefined;
     const single = singleSeat(seats, seat, scope);
-    const holdersInView = seats.holders.filter(
-        (h) =>
-            h.seat === seat && h.party && (!scope || scope.codes.has(h.code)),
-    );
     const leaders = cardLeaders(seats, index, seat, focusUnit ? focus : null);
     // The MP outlines are drawn inside a county or a constituency, over its wards.
     const outline =
@@ -369,7 +373,7 @@ export function snapshotView({
     // sources join the footer's.
     const outlineScope = outline && focus ? legendScope(index, 'mp', focus) : null;
     const sourceUrls = [
-        ...holdersInView.map((h) => h.source_url),
+        ...seatSources(seats, seat, scope?.codes),
         ...leaderSources(leaders),
         ...(outlineScope ? seatSources(seats, 'mp', outlineScope.codes) : []),
     ];
@@ -436,6 +440,7 @@ function singleSeat(
         (x) =>
             x.seat === seat && x.level === SEAT_LEVEL[seat] && x.code === code,
     );
+    const vacancy = h ? undefined : vacancyOf(seats, seat, code);
     const colours = partyColours(seats);
     const name = (abbrev: string) =>
         abbrev === INDEPENDENT
@@ -452,6 +457,7 @@ function singleSeat(
                   source: sourceLine([h.source_url]),
               }
             : null,
+        ...(vacancy ? { vacancy } : {}),
     };
 }
 
@@ -552,6 +558,8 @@ function scopeText(view: ViewState): string {
 export function headlineFor(view: ViewState): string {
     const where = view.scope ? `in ${view.scope.name}` : 'across Kenya';
     const prefix = `${view.seatLabel} seats ${where}`;
+    if (view.single?.vacancy)
+        return `${view.seatLabel} seat ${where}: ${midSentence(vacancyShort(view.single.vacancy))}`;
     if (view.total === 0) return `${prefix}: no approved data yet`;
     const h = view.highlights;
     if (h.length) {

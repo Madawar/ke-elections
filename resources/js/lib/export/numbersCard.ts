@@ -11,8 +11,10 @@ import {
     type SeatsData,
     seatLegend,
     seatSources,
+    seatVacancies,
 } from '@/lib/seats';
 import type { UnitIndex } from '@/lib/units';
+import { awaitingResult, vacantCount } from '@/lib/vacancy';
 import { sourceLine, sourceParts } from './format';
 
 /** The five elected seats below the President, in ballot order. */
@@ -52,6 +54,8 @@ export interface NumbersRow {
     parts: { key: string; colour: string; count: number }[];
     /** Seats with no approved holder. */
     vacant: number;
+    /** ... of which the data knows to be vacant. */
+    known: number;
 }
 
 export interface NumbersCardView {
@@ -67,6 +71,8 @@ export interface NumbersCardView {
     nominatedSenators: number;
     /** Seats with no approved holder, across the five. */
     vacant: number;
+    /** ... of which the data knows to be vacant. */
+    known: number;
     /** "YYYY-MM-DD": the date the data describes. */
     asOf: string | null;
     source: string;
@@ -120,6 +126,8 @@ function row(
                 : []),
         ],
         vacant,
+        known: seatVacancies(seats, seat).filter((v) => !awaitingResult(v))
+            .length,
     };
 }
 
@@ -153,6 +161,7 @@ export function numbersCardView({
             (h) => h.seat === 'nominated_senator',
         ).length,
         vacant: rows.reduce((n, r) => n + r.vacant, 0),
+        known: rows.reduce((n, r) => n + r.known, 0),
         asOf: seats.data_as_of ?? seats.as_of ?? null,
         source: sourceLine(urls),
         sources: sourceParts(urls),
@@ -180,7 +189,12 @@ function nominatedWords(
 export function numbersNote(
     card: Pick<
         NumbersCardView,
-        'nominated' | 'nominatedMps' | 'nominatedSenators' | 'vacant' | 'rows'
+        | 'nominated'
+        | 'nominatedMps'
+        | 'nominatedSenators'
+        | 'vacant'
+        | 'known'
+        | 'rows'
     >,
 ): string {
     const lines = ['The President is elected on a sixth ballot.'];
@@ -188,11 +202,13 @@ export function numbersNote(
         lines.push(
             `Parliament also has ${fmt(card.nominated)} ${nominatedWords(card, card.nominated)} in office.`,
         );
-    if (card.vacant)
+    if (card.known) lines.push(vacantCount(card.known));
+    const unknown = card.vacant - card.known;
+    if (unknown)
         lines.push(
-            card.vacant === 1
+            unknown === 1
                 ? '1 seat has no approved holder yet.'
-                : `${fmt(card.vacant)} seats have no approved holder yet.`,
+                : `${fmt(unknown)} seats have no approved holder yet.`,
         );
     if (card.rows.some((r) => r.tieAtCut))
         lines.push('Ties are listed by party abbreviation.');
