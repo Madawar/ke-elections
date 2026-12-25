@@ -8,7 +8,9 @@ import {
     BALLOTS,
     BALLOT_SOURCES,
     CHAPTERS,
+    DATES_CHECKED,
     ELECTION_DAY,
+    ELECTION_DAY_NOTE,
     HANDBOOK_CHECKED,
     KEY_DATES,
     KEY_DATE_SOURCES,
@@ -114,7 +116,8 @@ const papers = BALLOTS.map((b) => ({
                     </p>
                 </li>
             </ol>
-            <SourceList class="mt-4" :sources="KEY_DATE_SOURCES" />
+            <p class="mt-4 text-[14px]">{{ ELECTION_DAY_NOTE }}</p>
+            <SourceList class="mt-3" :sources="KEY_DATE_SOURCES" />
         </section>
 
         <section aria-labelledby="ballots" data-chapter="ballots">
@@ -225,9 +228,9 @@ const papers = BALLOTS.map((b) => ({
             </details>
         </div>
         <p class="text-[13px] text-muted-ink">
-            Laws and dates checked on {{ formatAsOf(HANDBOOK_CHECKED) }}, and
-            the 2027 dates against IEBC’s release of 15 December 2026. IEBC can
-            change them: its latest notice always comes first.
+            Laws checked on {{ formatAsOf(HANDBOOK_CHECKED) }}; dates and how to
+            register on {{ formatAsOf(DATES_CHECKED) }}. IEBC can change them:
+            its latest notice always comes first.
         </p>
 
         <section data-chapter="about">
