@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  *
  * @property int $id
  * @property string $alias
+ * @property string|null $name the party's full name then
  * @property int $party_id
  * @property CarbonImmutable|null $effective_on
  * @property-read Party|null $party

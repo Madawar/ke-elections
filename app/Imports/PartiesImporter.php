@@ -31,7 +31,7 @@ class PartiesImporter extends Importer
 
     public function optionalHeaders(): array
     {
-        return ['display_colour'];
+        return ['display_colour', 'renamed_from_name'];
     }
 
     public function withColours(?string $path): static
@@ -90,7 +90,7 @@ class PartiesImporter extends Importer
                 $aliasUpper = strtoupper($alias);
                 if ($aliasUpper === $upper || $aliasUpper === Party::INDEPENDENT) {
                     $report->error($line, "renamed_from: '{$alias}' cannot be an alias here");
-                } elseif (isset($inFile[$aliasUpper]) || isset($dbParties[$aliasUpper])) {
+                } elseif (isset($inFile[$aliasUpper]) || (isset($dbParties[$aliasUpper]) && isset($dbParties[$upper]))) {
                     $report->error($line, "renamed_from: '{$alias}' is itself a party abbrev; it cannot also be an alias");
                 } elseif (isset($dbAliases[$aliasUpper]) && strtoupper((string) $dbAliases[$aliasUpper]) !== $upper) {
                     $report->error($line, "renamed_from: '{$alias}' is already the former name of {$dbAliases[$aliasUpper]}; it cannot move to {$abbrev}");
@@ -124,6 +124,7 @@ class PartiesImporter extends Importer
                 'abbrev' => $abbrev,
                 'alias' => $alias,
                 'renamed_on' => $renamedOn,
+                'former_name' => $alias === null ? null : $this->nullable($row['renamed_from_name'] ?? ''),
                 'attributes' => [
                     'abbrev' => $abbrev,
                     'name' => $name,
@@ -151,7 +152,11 @@ class PartiesImporter extends Importer
         $aliases = PartyAlias::query()->get()->keyBy(fn (PartyAlias $a) => strtoupper($a->alias));
 
         foreach ($prepared as $p) {
-            $party = $this->upsert(Party::class, $parties->get(strtoupper($p['abbrev'])), $p['attributes'], $report, $batchId, $dryRun);
+            // A party we know by the abbreviation it had until now is the same party: it keeps its
+            // record, and with it everyone who was elected for it.
+            $known = $parties->get(strtoupper($p['abbrev']))
+                ?? ($p['alias'] === null ? null : $parties->get(strtoupper($p['alias'])));
+            $party = $this->upsert(Party::class, $known, $p['attributes'], $report, $batchId, $dryRun);
 
             if ($p['alias'] === null || $dryRun || $party === null) {
                 continue;
@@ -160,6 +165,7 @@ class PartiesImporter extends Importer
             // Aliases are written with their party but are not counted as rows of their own.
             $this->upsert(PartyAlias::class, $aliases->get(strtoupper($p['alias'])), [
                 'alias' => $p['alias'],
+                'name' => $p['former_name'],
                 'party_id' => $party->id,
                 'effective_on' => $p['renamed_on'],
             ], new ImportReport, $batchId, false);

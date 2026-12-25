@@ -22,7 +22,7 @@ use RuntimeException;
  */
 class DataSync extends Command implements Isolatable
 {
-    /** In import order: holders look their parties up. A new data file is added here. */
+    /** In import order: holders look their parties up, running mates their candidates. A new data file is added here. */
     public const FILES = [
         ['parties', 'data/sources/parties.csv'],
         ['holders', 'data/sources/holders/national_assembly.csv'],
@@ -39,6 +39,11 @@ class DataSync extends Command implements Isolatable
         ['alliance_members', 'data/sources/elections/alliance_members.csv'],
         ['alliance_events', 'data/sources/elections/alliance_events.csv'],
         ['nominations', 'data/sources/elections/nominations_2027.csv'],
+        ['presidential_tickets', 'data/sources/elections/presidential_tickets.csv'],
+        ['party_officials', 'data/sources/parties/officials.csv'],
+        ['party_disputes', 'data/sources/parties/disputes.csv'],
+        ['party_dispute_sides', 'data/sources/parties/dispute_sides.csv'],
+        ['party_dispute_steps', 'data/sources/parties/dispute_steps.csv'],
     ];
 
     protected $signature = 'data:sync';

@@ -41,6 +41,7 @@ php artisan data:import voters      data/sources/stats/registered_voters_2022_wa
 php artisan data:import voters      data/sources/stats/registered_voters_2026_ward.csv
 # past elections and alliances, all in data/sources/elections/:
 # presidential, turnout, winners, candidate_counts, alliances, alliance_members, alliance_events
+# party_officials, presidential_tickets, party_disputes, party_dispute_sides, party_dispute_steps
 ```
 
 Import the parties first, because holders and nominations look their parties up.
@@ -70,12 +71,12 @@ that isn't listed is ignored, with a warning.
 ### parties
 
 ```
-abbrev,name,status,coalition_2022,renamed_from,renamed_on,orpp_colours_text,source_url,notes[,display_colour]
+abbrev,name,status,coalition_2022,renamed_from,renamed_on,orpp_colours_text,source_url,notes[,display_colour,renamed_from_name]
 ```
 
 - `abbrev`: unique, case-insensitive. `IND` is reserved for independents.
 - `status`: as the ORPP register gives it, for example `fully registered`.
-- `renamed_from` + `renamed_on`: the party's former abbreviation. It is stored in
+- `renamed_from` + `renamed_from_name` + `renamed_on`: the party's former abbreviation and name. It is stored in
   `party_aliases`, so older sources that use the old name still resolve, for example
   WDM-K → Wiper. A former abbreviation cannot also be a current party, and an alias that is
   already in the database for one party cannot be moved to another (that is an error).
@@ -160,6 +161,43 @@ whole list, like the nominations.
 A date in the alliance files comes with a precision (`day`, `month` or `year`), and the app prints
 no more of it than that. Parties of the past are written as the source names them, because TNA and
 URP, for example, are not in the register of today.
+
+### The record of each party
+
+What a party's page shows beside its seats. The files are kept by hand, and each one is the whole
+list, like the nominations. What was found and what was left out is in `docs/research/parties/`.
+After checking them, even if nothing changed, set `parties_checked_on` in `config/data.php`.
+
+| kind | file | one row per |
+|---|---|---|
+| `party_officials` | `parties/officials.csv` | party, office and person |
+| `presidential_tickets` | `elections/presidential_tickets.csv` | election and candidate for president, with the running mate |
+| `party_disputes` | `parties/disputes.csv` | dispute: the question, its state and what is not decided |
+| `party_dispute_sides` | `parties/dispute_sides.csv` | what one side says |
+| `party_dispute_steps` | `parties/dispute_steps.csv` | dated step, oldest first |
+
+- **Officials:** `party_leader`, `deputy_party_leader`, `chairperson`, `secretary_general` or
+  `treasurer`, with the party's own word in `title`. The proof is the party's own page, or two
+  newsrooms. `standing` is `current`, `acting`, `designate` (the party says a step to confirm it is
+  still to come), `contested` or `former`; for `designate` and `contested` the notes say why, in words
+  the page can show. When an office changes hands, set the old row to `former` with its `until_date`
+  and add a new one.
+- **Running mates:** `status` is `stood` for an election that was held, else `named_by_party`,
+  `named_by_candidate` or `cleared` (IEBC's list), with the date. The candidate must already be in the
+  results or the nominations, by the same name. A running mate somebody only expects is not recorded.
+- **Disputes:** only what a tribunal, a court, the Registrar or both sides have made public. `parties`
+  lists every party in it, separated by `;`: the same record is shown on the page of each. `state` is
+  `open`, `appeal`, `decided`, `withdrawn` or `no_case` (two accounts that nobody has been asked to
+  decide between). There are at least two sides, each in its own words with its own source, or a row
+  that says no statement was found. A step gives who acted, the date and what they did, without
+  adjectives. Words such as "won", "rebels" and "faction" are not used, and neither are allegations
+  about anyone's conduct. People who are not politicians are described, not named.
+- A step with no second source is shown as "one report", unless the document is the Registrar's,
+  IEBC's, a court's or another public body's own.
+
+**When a party changes its name:** edit its row in `parties.csv` (new `abbrev` and `name`), and put the
+old abbreviation in `renamed_from`, the old name in `renamed_from_name` and the date in `renamed_on`. The import keeps the party's record,
+with everyone elected for it, and `/party/{old}` leads to the new page.
 
 ### census (KNBS census, per county)
 
@@ -248,12 +286,15 @@ Each record is upserted on its natural key:
 | winners | election_date + seat + unit_code |
 | candidate_counts | election_year + seat |
 | alliances, alliance_members, alliance_events | id; id + party + joined_on; date + title |
+| party_officials | party + office + person_name |
+| presidential_tickets | election_date + candidate |
+| party_disputes, party_dispute_sides, party_dispute_steps | id; id + side; id + place in the list |
 
 The keys ignore case. If you import the same file again, nothing changes: every row is
 reported as unchanged and no audit rows are written. If a row changes, the record is
 updated in place. Rows that are missing from a new parties, holders, census or voters file are
 **not** deleted; to end a term, set its `ended_on`. The files that are whole lists (nominations,
-past elections, alliances) are different: what is no longer in them is removed, and the import
+past elections, alliances, party records) are different: what is no longer in them is removed, and the import
 prints each removal.
 
 Each import that is applied creates an `import_batches` row (kind, file, sha256, row count,
@@ -325,8 +366,11 @@ than KNBS's Kenya figure.
 
 `GET /data/elections.json` returns `presidential` (votes by county for every candidate), `winners`
 (2013, 2017 and 2022), `contests` (how many stood), `alliances` with their members, and `events`.
-`GET /data/nominations.json` returns the year, `checked_on` and the people on the list. Both are
-public and cacheable, and the app keeps a copy for use offline.
+`GET /data/nominations.json` returns the year, `checked_on` and the people on the list.
+`GET /data/parties.json` returns `checked_on`, `officials` and `history` (earlier elections) by party,
+`tickets`, `disputes` with their sides and steps, `others` (parties that are only in past results) and
+`allied` (parties the Alliances page has something about). Everything is under a party's abbreviation of
+today. All three are public and cacheable, and the app keeps a copy for use offline.
 
 ## 2027: nominations, then winners
 

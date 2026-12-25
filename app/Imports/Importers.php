@@ -19,6 +19,11 @@ class Importers
         'alliances' => AlliancesImporter::class,
         'alliance_members' => AllianceMembersImporter::class,
         'alliance_events' => AllianceEventsImporter::class,
+        'party_officials' => PartyOfficialsImporter::class,
+        'presidential_tickets' => PresidentialTicketsImporter::class,
+        'party_disputes' => PartyDisputesImporter::class,
+        'party_dispute_sides' => PartyDisputeSidesImporter::class,
+        'party_dispute_steps' => PartyDisputeStepsImporter::class,
     ];
 
     public static function for(string $kind): ?Importer

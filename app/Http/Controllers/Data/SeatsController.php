@@ -34,7 +34,7 @@ class SeatsController
                 'source_url' => $p->source_url,
                 // Former abbreviations (a rename), oldest first, for the party's page and search.
                 'former_names' => $p->aliases->sortBy('effective_on')->values()
-                    ->map(fn ($a) => ['abbrev' => $a->alias, 'effective_on' => $a->effective_on?->format('Y-m-d')])->all(),
+                    ->map(fn ($a) => ['abbrev' => $a->alias, 'name' => $a->name, 'effective_on' => $a->effective_on?->format('Y-m-d')])->all(),
             ];
         }
 

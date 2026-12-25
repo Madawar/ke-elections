@@ -49,7 +49,8 @@ about this register:
 Past elections and alliances (`elections/`) are written by `node scripts/data/build-elections.mjs` from
 the research files, each with its own README on how it was made and checked: `docs/research/past-results`
 (presidential votes by county), `past-seats` (winners of 2013 and 2017), `alliances` and `nominations`.
-`elections/nominations_2027.csv` is kept by hand; its rules are in `docs/data-import.md`.
+`elections/nominations_2027.csv`, `elections/presidential_tickets.csv` (running mates) and `parties/`
+(officials and disputes) are kept by hand; their rules are in `docs/data-import.md`.
 
 Known gaps:
 - Seven wards have no confirmed winner for 2013 (216, 596, 670, 705, 1276, 1296 and 1300), and other
