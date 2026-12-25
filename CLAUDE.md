@@ -49,8 +49,10 @@ Cloud session (no Docker; `scripts/cloud/session-start.sh` has already installed
 started MySQL and built assets): `php artisan test`, `npm run test:js`.
 
 Data: `php artisan data:sync` (new and changed files; runs after every `migrate`), or one file with
-`php artisan data:import {parties|holders|nominations|census|voters} <file.csv> [--dry-run]`; formats and
-rules in `docs/data-import.md`, sources in `data/sources/README.md`.
+`php artisan data:import <kind> <file.csv> [--dry-run]`; kinds, formats and rules in
+`docs/data-import.md`, sources in `data/sources/README.md`. Past elections and alliances are written by
+`node scripts/data/build-elections.mjs` from `docs/research/`; who is standing in 2027 is kept by hand in
+`data/sources/elections/nominations_2027.csv` (after checking it, set `nominations_checked_on` in `config/data.php`).
 
 ## Rules that are not negotiable
 - Join everything on IEBC codes (county 1–47, constituency 1–290, ward 1–1450), never on names.

@@ -1,7 +1,7 @@
 # Roadmap and open decisions
 
-Last updated 2026-12-22, when v0.5.0 (the census, the voter registers, the Places, Numbers and
-Handbook sections, and offline use) was released. This is the committed record of what comes next.
+Last updated 2026-12-25, when v0.6.0 (the Elections section: 2027, past votes and alliances; the
+Sources page; data loaded by every deploy) was released. This is the committed record of what comes next.
 Local execution ledgers are gitignored and deleted when a feature finishes.
 
 ## Done on develop
@@ -52,6 +52,15 @@ Local execution ledgers are gitignored and deleted when a feature finishes.
     the national view with that group highlighted, or from the party's profile.
   - "Who represents this ward" (portrait, story): five ballot papers with three locator maps. It
     replaces the ward's "Leaders of <ward>" card.
+
+- **Elections section** (v0.6.0), ready for the 2027 nominations and results. The research, with what
+  could not be verified, is in `docs/research/{past-results,past-seats,alliances,nominations}`.
+  - **To do as 2027 goes on:** recheck `nominations_2027.csv` at least at each key date. Add the other
+    five seats from the gazette of primary contestants (due by 16 April 2027), not from news reports:
+    they cover the 47 counties too unevenly to be fair.
+  - **Before August 2027:** results as they come in, form by form. The research recommends a ladder of
+    proof for them (`docs/research/nominations/sources_live.md`): no "leading", no projections, no
+    winner before IEBC's declaring form.
 
 ## Queue, in order (owner priorities as of 2026-11-27)
 1. **All eight share formats.** The owner said, 2026-11-27: "I loved all."
@@ -163,8 +172,7 @@ Local execution ledgers are gitignored and deleted when a feature finishes.
        codes. That's about 1 day of checking, for 399 of 416 rows matched. There's no licence to
        reuse its numbers, and no attendance data exists to show.
 5. **Numeric-view infographics:** the Numbers section and its 100 voters card are done. A top-10
-   bar chart and a census card to share are left. In the story size of the voters card the group
-   labels are smaller than the voter counts under them: fix in `votersLayout.ts`.
+   bar chart and a census card to share are left.
 6. **Animated video export.** Plan: `2026-11-26-social-export.md`, Task 2. The spike proved:
    - **Use WebCodecs `VideoEncoder`** (H.264 `avc1.640028`, 1080×1920, 30 fps, timestamps from
      the frame index, a faststart MP4). It gave exactly 210 frames, 7.0 s and 2.1 MB with sharp

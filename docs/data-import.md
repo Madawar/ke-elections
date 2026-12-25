@@ -35,10 +35,12 @@ php artisan data:import parties     data/sources/parties.csv --dry-run
 php artisan data:import parties     data/sources/parties.csv
 php artisan data:import holders     data/sources/holders_2022.csv --dry-run
 php artisan data:import holders     data/sources/holders_2022.csv
-php artisan data:import nominations data/sources/nominations_2027.csv
+php artisan data:import nominations data/sources/elections/nominations_2027.csv
 php artisan data:import census      data/sources/stats/census_2019_county.csv
 php artisan data:import voters      data/sources/stats/registered_voters_2022_ward.csv
 php artisan data:import voters      data/sources/stats/registered_voters_2026_ward.csv
+# past elections and alliances, all in data/sources/elections/:
+# presidential, turnout, winners, candidate_counts, alliances, alliance_members, alliance_events
 ```
 
 Import the parties first, because holders and nominations look their parties up.
@@ -110,11 +112,54 @@ seat,unit_level,unit_code,unit_name_in_source,holder_name,party_abbrev,party_nam
 ### nominations (2027 and later)
 
 ```
-election_year,seat,unit_level,unit_code,unit_name_in_source,candidate_name,party_abbrev,status,source_url,notes
+election_year,seat,unit_level,unit_code,unit_name_in_source,candidate_name,party_abbrev,status,status_on,source_url,source_ref,second_source_url,notes
 ```
 
-`status` is one of `nominated`, `withdrawn`, `disqualified`, `elected` or `lost`. The seat
-and unit rules are the same as for holders.
+The file is **the whole list** for the election years in it: a row taken out of it is removed from
+the app (and the removal is audited). A file with only its header is valid: nobody is recorded yet.
+The seat and unit rules are the same as for holders; the president is `president,national,0`.
+
+Each `status` needs its own proof. `status_on` is the day the document gives, and `source_ref`
+names it in the words readers will see ("The Star, 7 June 2026"):
+
+| status | the proof |
+|---|---|
+| `declared` | The person, or their party, said publicly that they are standing. Two reports from different sites (`source_url` and `second_source_url`). |
+| `nominated` | The party's own published list, certificate or resolution, not a report of one. |
+| `cleared` | IEBC's list of candidates in the Kenya Gazette. |
+| `withdrawn`, `disqualified` | The notice, ruling or statement that says so. Keep the person on the list. |
+| `elected`, `lost` | IEBC's declaration of the result. |
+
+- Never use a poll, a poster, a tracker site or an unnamed source. If a person's own statements
+  conflict, leave them out until a second report settles it, and write down why in
+  `docs/research/nominations/README.md`.
+- Apply the same rule to everyone, the people in office included. The app lists people by name.
+- `party_abbrev` may be blank only for `declared`: they have not said which party. That is not `IND`.
+- A party can have several `declared` people for a seat, but one it has `nominated` or that is `cleared`.
+- `notes` are shown to readers. Leave them blank unless a fact is needed to read the entry.
+- Never copy ID numbers, birth dates or phone numbers from a gazette.
+- After checking the list, even if nothing changed, set `nominations_checked_on` in
+  `config/data.php`: the page prints it as "Last checked".
+
+### Past elections and alliances
+
+The files in `data/sources/elections/` are written by `node scripts/data/build-elections.mjs` from
+the research in `docs/research/`. Correct the research or the script, not the file. Each file is a
+whole list, like the nominations.
+
+| kind | file | one row per |
+|---|---|---|
+| `presidential` | `presidential_county.csv` | candidate and county (`0` abroad, `all` as IEBC declared for Kenya) |
+| `turnout` | `presidential_turnout.csv` | county: registered, valid, rejected; blank where IEBC prints none |
+| `winners` | `past_winners.csv` | seat won in 2013 or 2017 (2022's winners are in `holders`) |
+| `candidate_counts` | `candidate_counts.csv` | election and kind of seat: how many IEBC cleared to stand |
+| `alliances` | `alliances.csv` | agreement: a coalition, an electoral pact, a merger or a deal to govern |
+| `alliance_members` | `alliance_members.csv` | party in an agreement, with when it joined and left |
+| `alliance_events` | `alliance_events.csv` | dated event, with its source |
+
+A date in the alliance files comes with a precision (`day`, `month` or `year`), and the app prints
+no more of it than that. Parties of the past are written as the source names them, because TNA and
+URP, for example, are not in the register of today.
 
 ### census (KNBS census, per county)
 
@@ -183,7 +228,8 @@ group.
   `nominated_senator` (16 women, 2 youth, 2 PWD; Art. 98(1)(b)-(d)), again counting the
   database as well as the file. `nominated_mca` has no cap yet (it depends on each county
   assembly).
-- Nominations: an elected seat and unit can have at most one `elected` candidate per year.
+- Nominations: an elected seat and unit can have at most one `elected` candidate per year, and a
+  party at most one candidate it has nominated.
 - No duplicate rows on the natural key (below).
 
 ## Re-imports, batches and audits
@@ -198,16 +244,22 @@ Each record is upserted on its natural key:
 | parties | `abbrev` (aliases: `alias`) |
 | holders | seat + unit_level + unit_code + holder_name + started_on |
 | nominations | election_year + seat + unit_level + unit_code + candidate_name |
+| presidential, turnout | election_date + county_code (+ candidate) |
+| winners | election_date + seat + unit_code |
+| candidate_counts | election_year + seat |
+| alliances, alliance_members, alliance_events | id; id + party + joined_on; date + title |
 
 The keys ignore case. If you import the same file again, nothing changes: every row is
 reported as unchanged and no audit rows are written. If a row changes, the record is
-updated in place. Rows that are missing from a new file are **not** deleted. To end a term,
-set its `ended_on`.
+updated in place. Rows that are missing from a new parties, holders, census or voters file are
+**not** deleted; to end a term, set its `ended_on`. The files that are whole lists (nominations,
+past elections, alliances) are different: what is no longer in them is removed, and the import
+prints each removal.
 
 Each import that is applied creates an `import_batches` row (kind, file, sha256, row count,
 created/updated/unchanged counts, imported_at). Every record it creates or updates gets that
 `import_batch_id`. The import also writes one row to `audits` (append-only) for each change,
-with event `created` or `updated` and the record's `old` and `new` values as JSON.
+with event `created`, `updated` or `deleted` and the record's `old` and `new` values as JSON.
 
 ## Party colours
 
@@ -271,13 +323,18 @@ Keys are IEBC codes. The census `kenya` figures are county sums, which match KNB
 exactly; land area is not summed, because the rounded county areas add up to 0.2 sq km more
 than KNBS's Kenya figure.
 
+`GET /data/elections.json` returns `presidential` (votes by county for every candidate), `winners`
+(2013, 2017 and 2022), `contests` (how many stood), `alliances` with their members, and `events`.
+`GET /data/nominations.json` returns the year, `checked_on` and the people on the list. Both are
+public and cacheable, and the app keeps a copy for use offline.
+
 ## 2027: nominations, then winners
 
 The 2027 data goes through the same command and the same checks:
 
-1. While parties nominate candidates, import `nominations` with status `nominated`. As
-   things change, update rows to `withdrawn` or `disqualified`. Re-importing the corrected
-   file updates them in place, and each change is audited.
+1. Keep `data/sources/elections/nominations_2027.csv` up to date and deploy: `declared`, then
+   `nominated`, then `cleared` once IEBC gazettes the candidates. As things change, set rows to
+   `withdrawn` or `disqualified`. Each change is audited.
 2. After the results, set each candidate's status to `elected` or `lost` in the
    nominations file and import it again.
 3. To start the new terms, import a `holders` file with the 2027 winners. It must contain
