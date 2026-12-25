@@ -65,9 +65,6 @@ const PLURAL = {
     ward: 'wards',
 } as const;
 
-const ancestors = computed(() =>
-    props.index.ancestors(props.unit.l, props.unit.c),
-);
 const children = computed(() =>
     props.index
         .children(props.unit.l, props.unit.c)
@@ -170,28 +167,6 @@ const sourceHost = (url: string) => {
 
 <template>
     <div class="space-y-5 text-ink">
-        <nav
-            v-if="ancestors.length"
-            aria-label="Part of"
-            class="text-[14px] text-muted-ink"
-        >
-            <template
-                v-for="(a, i) in ancestors.slice().reverse()"
-                :key="`${a.l}${a.c}`"
-            >
-                <span v-if="i > 0" aria-hidden="true">, </span>
-                <button
-                    v-if="a.l !== 'province'"
-                    type="button"
-                    class="min-h-11 underline decoration-hairline underline-offset-4 hover:decoration-ink"
-                    @click="emit('go', a)"
-                >
-                    {{ a.n }}
-                </button>
-                <span v-else>{{ a.n }}</span>
-            </template>
-        </nav>
-
         <section v-if="rows.length" data-leaders>
             <div class="flex items-center justify-between gap-2">
                 <h3 class="text-[15px] font-semibold">

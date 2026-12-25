@@ -1243,12 +1243,16 @@ const subtitle = computed(() => {
     if (partyName.value) return 'Political party';
     const u = panelUnit.value;
     if (!u) return '47 counties, 290 constituencies, 1,450 wards';
-    const parent = index.value
-        ?.ancestors(u.l, u.c)
-        .find((a) => a.l !== 'province');
-    return parent
-        ? `${LEVEL_NAME[u.l].replace(/^./, (c) => c.toUpperCase())} in ${parent.n}`
-        : LEVEL_NAME[u.l].replace(/^./, (c) => c.toUpperCase());
+    return `${LEVEL_NAME[u.l].replace(/^./, (c) => c.toUpperCase())}${partOf.value.length ? ' in' : ''}`;
+});
+/** The places the open one is in, nearest first: "Ward in Mathare, Nairobi City", each a link. */
+const partOf = computed(() => {
+    const u = panelUnit.value;
+    if (!u || openPage.value || view.value === 'layers' || partyName.value)
+        return [];
+    return (index.value?.ancestors(u.l, u.c) ?? []).filter(
+        (a) => a.l !== 'province',
+    );
 });
 const headTitle = computed(() =>
     props.party?.name
@@ -1588,6 +1592,17 @@ const showView = (v: typeof view.value) => {
                             class="truncate text-[14px] text-muted-ink"
                         >
                             {{ subtitle }}
+                            <template v-for="(a, i) in partOf" :key="a.l"
+                                ><template v-if="i">, </template
+                                ><button
+                                    type="button"
+                                    data-part-of
+                                    class="-my-3 min-h-11 underline decoration-hairline underline-offset-4 hover:decoration-ink"
+                                    @click="selectUnit(a)"
+                                >
+                                    {{ a.n }}
+                                </button></template
+                            >
                         </p>
                     </div>
                     <button
