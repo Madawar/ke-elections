@@ -5,6 +5,26 @@ Real parties, office holders and nominations enter the database only through
 either all of the rows or none of them. Nothing is typed into the database by hand, and
 nothing is made up (see `CLAUDE.md`).
 
+
+## On a deploy
+
+Nothing to do by hand. `php artisan migrate` also runs `php artisan data:sync`, which imports
+every file listed in `App\Console\Commands\DataSync::FILES` that is new or has changed since it
+was last imported. So a deploy needs only what every Laravel deploy already runs:
+
+```bash
+php artisan migrate --force
+```
+
+- A file that has not changed is not imported again, so the "as of" date for office holders moves
+  only when the data does, and a record corrected in the database stays until its file changes.
+- If a file has an error nothing in it is imported, the reason is printed, and `migrate` fails, so
+  the deploy stops instead of going live without its data.
+- To add a data file, put it in `data/sources/` and add it to `FILES`, in import order.
+- `DATA_SYNC_ON_MIGRATE=false` turns this off; `php artisan data:sync` then does it on its own.
+  `migrate --pretend`, `--path` and `--database` never import. Never run `migrate:fresh` on a live
+  site: it drops every table (Laravel refuses when `APP_ENV=production`).
+
 ## Commands
 
 ```bash

@@ -27,7 +27,8 @@ cp -n .env.example .env
 ```
 Then open http://localhost:8080. After pulling, rerun what changed: `sail composer install` (composer.lock),
 `sail npm ci` (package-lock.json), `sail npm run build` (any frontend change; `public/build` is
-not committed) and `sail artisan migrate:fresh --seed` (migrations or `data/sources/`).
+not committed) and `sail artisan migrate` (migrations or `data/sources/`: it also imports every data
+file that is new or has changed, so a deploy loads its own data).
 `public/boundaries/` is committed, so the map needs no boundary rebuild.
 
 Rebuilding boundaries: `npm run boundaries:fetch`, then `npm run boundaries:rebuild` (build, towns,
@@ -35,7 +36,7 @@ stations, in that order), then `npm run build`. The service worker precaches `pu
 at build time, so a boundary change only reaches installed apps after a fresh `npm run build`.
 
 Cloud sessions: the SessionStart hook runs `scripts/cloud/session-start.sh` (deps, `.env`, MySQL,
-migrations, build). Seed with `php artisan db:seed --force`, then `php artisan serve` for a local
+migrations and data, build). Then `php artisan serve` for a local
 server. See `docs/cloud-setup.md`.
 
 ## Commands
@@ -47,7 +48,8 @@ Local (Docker):
 Cloud session (no Docker; `scripts/cloud/session-start.sh` has already installed deps,
 started MySQL and built assets): `php artisan test`, `npm run test:js`.
 
-Data: `php artisan data:import {parties|holders|nominations|census|voters} <file.csv> [--dry-run]`; formats and
+Data: `php artisan data:sync` (new and changed files; runs after every `migrate`), or one file with
+`php artisan data:import {parties|holders|nominations|census|voters} <file.csv> [--dry-run]`; formats and
 rules in `docs/data-import.md`, sources in `data/sources/README.md`.
 
 ## Rules that are not negotiable
