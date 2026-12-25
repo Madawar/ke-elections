@@ -122,13 +122,15 @@ const asOfText = computed(() => formatAsOf(props.view.asOf));
                     {{ g.number.text }}
                 </text>
                 <text
-                    :x="g.label.x"
-                    :y="g.label.y"
-                    :font-size="g.label.size"
+                    v-for="line in g.label"
+                    :key="line.y"
+                    :x="line.x"
+                    :y="line.y"
+                    :font-size="line.size"
                     font-weight="700"
                     :fill="theme.ink"
                 >
-                    {{ g.label.text }}
+                    {{ line.text }}
                 </text>
                 <text
                     :x="g.voters.x"

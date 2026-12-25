@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.6.0, 25 December 2026
+
+### Elections, a fifth section
+- **2027:** the days left, the next key dates, and who is standing on each of a place's six ballot
+  papers. A name is there only with proof, and says how far it has got: declared, chosen by a
+  party, cleared by IEBC, elected. It opens with 12 people who have declared for president.
+- **Past votes:** the presidential elections of 2013, August 2017, October 2017 and 2022, in Kenya and
+  in every county: every candidate's share, a small map for each, turnout, and what the Supreme Court
+  decided. For the other seats, who won each one in 2013, 2017 and 2022, and a drawing that follows
+  the seats from party to party.
+- **Alliances:** which parties stood together at each election and today, with a line following every
+  party. Pick one to read its story, then every agreement and dated event with its source.
+- **How nominations went before:** candidates per seat, those who stood without a party, primaries
+  and disputes, from IEBC's reports.
+- Candidates and parties are drawn alike throughout, in order of votes, seats or name.
+
+### Sources and deploys
+- **A Sources page** lists every dataset in the app with its publisher, its date and its documents, and
+  every figure links to its own.
+- **A deploy loads its own data:** `php artisan migrate` now imports every data file that is new or has
+  changed.
+
+### Elsewhere
+- A place's panel links to how it voted before, and its parent places are links.
+- The voters card in story size: a group's name is no longer smaller than the count under it.
+
 ## 0.5.0, 22 December 2026
 
 ### Four sections

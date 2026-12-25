@@ -427,10 +427,10 @@ describe('nominations import', function () {
 
     test('rejects independents on nominated (party-list) seats', function () {
         [$code, $out] = runImportCsv('nominations', [
-            'election_year,seat,unit_level,unit_code,unit_name_in_source,candidate_name,party_abbrev,status,source_url,notes',
-            '2027,nominated_mp,national,0,,Sample Candidate One,SPA,nominated,https://example.org/nominations/1,',
-            '2027,nominated_senator,national,0,,Sample Candidate Two,IND,nominated,https://example.org/nominations/2,',
-            '2027,nominated_mca,county,1,Mombasa,Sample Candidate Three,ind,nominated,https://example.org/nominations/3,',
+            'election_year,seat,unit_level,unit_code,unit_name_in_source,candidate_name,party_abbrev,status,status_on,source_url,source_ref,second_source_url,notes',
+            '2027,nominated_mp,national,0,,Sample Candidate One,SPA,nominated,2027-05-08,https://example.org/nominations/1,Sample list,,',
+            '2027,nominated_senator,national,0,,Sample Candidate Two,IND,nominated,2027-05-08,https://example.org/nominations/2,Sample list,,',
+            '2027,nominated_mca,county,1,Mombasa,Sample Candidate Three,ind,nominated,2027-05-08,https://example.org/nominations/3,Sample list,,',
         ]);
 
         expect($code)->toBe(1)
@@ -439,6 +439,44 @@ describe('nominations import', function () {
             ->and($out)->toContain('Line 4:')
             ->and($out)->toContain('party_abbrev')
             ->and(Nomination::count())->toBe(0);
+    });
+
+    test('a status needs its document, and a declared candidate two independent reports', function () {
+        $header = 'election_year,seat,unit_level,unit_code,unit_name_in_source,candidate_name,party_abbrev,status,status_on,source_url,source_ref,second_source_url,notes';
+        [$code, $out] = runImportCsv('nominations', [
+            $header,
+            '2027,president,national,0,,Sample Candidate One,SPA,declared,2026-12-01,https://one.example/1,Report one,,',
+            '2027,president,national,0,,Sample Candidate Two,SPB,declared,2026-12-01,https://one.example/1,Report one,https://one.example/2,',
+            '2027,governor,county,1,Mombasa,Sample Candidate Three,SPA,nominated,,https://one.example/1,,,',
+        ]);
+        expect($code)->toBe(1)
+            ->and($out)->toContain('Line 2: second_source_url: is required for a declared candidate')
+            ->and($out)->toContain('Line 3: second_source_url: is on the same site')
+            ->and($out)->toContain('Line 4: status_on: is required')
+            ->and($out)->toContain('Line 4: source_ref: is required');
+    });
+
+    test('a party has one candidate for a seat once it has chosen, and any number before', function () {
+        $row = fn (string $name, string $status) => "2027,governor,county,1,Mombasa,{$name},SPA,{$status},2027-05-08,https://one.example/1,Sample list,https://two.example/1,";
+        $header = 'election_year,seat,unit_level,unit_code,unit_name_in_source,candidate_name,party_abbrev,status,status_on,source_url,source_ref,second_source_url,notes';
+
+        [$code, $out] = runImportCsv('nominations', [$header, $row('Sample One', 'nominated'), $row('Sample Two', 'cleared')]);
+        expect($code)->toBe(1)->and($out)->toContain('Line 3: party_abbrev: this party already has a candidate for the seat on line 2');
+
+        [$code, $out] = runImportCsv('nominations', [$header, $row('Sample One', 'declared'), $row('Sample Two', 'declared')]);
+        expect($code)->toBe(0, $out)->and(Nomination::count())->toBe(2);
+
+        // The file is the election's whole list: a record that was wrong is taken out of it.
+        [$code, $out] = runImportCsv('nominations', [$header, $row('Sample One', 'nominated')]);
+        expect($code)->toBe(0, $out)
+            ->and($out)->toContain('no longer in the file, removed')
+            ->and(Nomination::pluck('status', 'candidate_name')->all())->toBe(['Sample One' => 'nominated'])
+            ->and(Audit::where('auditable_type', 'nomination')->where('event', 'deleted')->count())->toBe(1);
+    });
+
+    test('a list with nobody on it yet is a valid list', function () {
+        [$code, $out] = runImportCsv('nominations', ['election_year,seat,unit_level,unit_code,unit_name_in_source,candidate_name,party_abbrev,status,status_on,source_url,source_ref,second_source_url,notes']);
+        expect($code)->toBe(0, $out)->and(Nomination::count())->toBe(0);
     });
 
     test('a party that has nominations cannot be deleted', function () {

@@ -108,7 +108,7 @@ export const PROVINCE_TINTS = [
 
 /** The boundaries every map is drawn from. */
 export const BOUNDARIES_CREDIT =
-    'Boundaries: IEBC 2012 delimitation (via mikelmaron/kenya-election-data); 13 wards: American Red Cross (HDX), CC BY 4.0';
+    'Boundaries: IEBC 2012 delimitation (via mikelmaron/kenya-election-data); 49 wards: American Red Cross (HDX), CC BY 4.0';
 /** The unit codes and names every count is joined on: the credit of a card with no map. */
 export const CODES_CREDIT = 'Codes: Kenya Gazette Notice 13771 (2026)';
 /** The town names on the map. */

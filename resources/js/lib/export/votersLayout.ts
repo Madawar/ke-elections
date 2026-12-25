@@ -4,7 +4,7 @@
 // then and now as two bars under the picture; a square says it in the note.
 import type { Box, FooterFonts, TextItem } from './layout';
 import type { ViewSize } from './sizes';
-import { fitFontSize, textWidth, wrapText } from './text';
+import { textWidth, wrapText } from './text';
 import {
     type StripSegment,
     box,
@@ -22,7 +22,8 @@ export interface VotersLegendItem {
     /** The group's colour, down the height of its rows. */
     bar: Box;
     number: TextItem;
-    label: TextItem;
+    /** One line, or two where one would be smaller than the count under it. */
+    label: TextItem[];
     voters: TextItem;
 }
 
@@ -139,14 +140,26 @@ export function votersLayout(
     const numberW = Math.ceil(textWidth('00', numberSize, true));
     const textX = x + barW + space + numberW + space;
     const textW = right - textX;
-    const labels = card.groups.map((g) => g.label);
-    const labelSize = Math.min(
-        ...labels.map((l) =>
-            fitFontSize(l, textW, spec.callout.label, 16, true),
-        ),
-    );
     const least = Math.round(numberSize * 1.12);
     const split = Math.max(6, Math.round(spec.gap * 0.25));
+    // The largest size that puts every group's words, on two lines at most, and its voters into
+    // the height of the smallest group.
+    const wrapped = (at: number) =>
+        card.groups.map((g) => wrapText(g.label, textW, at, Infinity, true));
+    const fits = (at: number) =>
+        wrapped(at).every(
+            (lines) =>
+                lines.length <= 2 &&
+                lines.every((l) => textWidth(l, at, true) <= textW) &&
+                Math.round(at * (0.95 + 1.15 * (lines.length - 1))) +
+                    Math.round(noteSize * 1.6) <=
+                    least,
+        );
+    let labelSize = spec.callout.label;
+    while (labelSize > 16 && !fits(labelSize)) labelSize--;
+    const labels = wrapped(labelSize);
+    const labelLead = Math.round(labelSize * 1.15);
+    const votersSize = Math.min(noteSize, labelSize);
     const heights = bandHeights(
         card.groups.map((g) => g.people),
         gridH + split,
@@ -175,19 +188,22 @@ export function votersLayout(
                 anchor: 'end',
                 tone: 'ink',
             },
-            label: {
+            label: labels[i].map((text, line) => ({
                 x: textX,
-                y: labelY,
-                text: g.label,
+                y: labelY + line * labelLead,
+                text,
                 size: labelSize,
                 weight: 700,
                 tone: 'ink',
-            },
+            })),
             voters: {
                 x: textX,
-                y: labelY + Math.round(noteSize * 1.35),
+                y:
+                    labelY +
+                    (labels[i].length - 1) * labelLead +
+                    Math.round(votersSize * 1.35),
                 text: `${fmt(g.voters)} voters`,
-                size: noteSize,
+                size: votersSize,
                 tone: 'muted',
             },
         };

@@ -7,6 +7,7 @@ use App\Models\Audit;
 use App\Models\ImportBatch;
 use App\Models\Party;
 use App\Models\PartyAlias;
+use App\Models\PresidentialVotes;
 use App\Models\Unit;
 use DateTimeImmutable;
 use DateTimeInterface;
@@ -38,6 +39,12 @@ abstract class Importer
     public function optionalHeaders(): array
     {
         return [];
+    }
+
+    /** Whether a file with a header and no rows is an answer ("nobody yet") or a mistake. */
+    protected function mayBeEmpty(): bool
+    {
+        return false;
     }
 
     /**
@@ -76,7 +83,7 @@ abstract class Importer
             $report->error($line, $message);
         }
 
-        if ($csv->rows === [] && $csv->shapeErrors === []) {
+        if ($csv->rows === [] && $csv->shapeErrors === [] && ! $this->mayBeEmpty()) {
             $report->error(null, 'the file has no data rows');
 
             return $report;
@@ -264,6 +271,60 @@ abstract class Importer
         }
 
         return $value;
+    }
+
+    /** A required piece of text, trimmed. */
+    protected function checkText(int $line, string $value, ImportReport $report, string $field): string
+    {
+        $value = $this->clean($value);
+        if ($value === '') {
+            $report->error($line, "{$field}: is required");
+        }
+
+        return $value;
+    }
+
+    /** @param  list<string>  $allowed */
+    protected function checkOneOf(int $line, string $value, array $allowed, ImportReport $report, string $field): ?string
+    {
+        $value = strtolower(trim($value));
+        if (! in_array($value, $allowed, true)) {
+            $report->error($line, "{$field}: '{$value}' is not one of ".implode(', ', $allowed));
+
+            return null;
+        }
+
+        return $value;
+    }
+
+    /**
+     * A date known to the day, the month or the year: {field} holds a full date (the first day of
+     * the month or year) and {field}_precision says how much of it is known.
+     *
+     * @param  array<string,string>  $row
+     * @return array{0:string|null,1:string|null}
+     */
+    protected function checkRoughDate(int $line, array $row, string $field, ImportReport $report, bool $required): array
+    {
+        $date = $this->checkDate($line, $row[$field], $report, $field, $required);
+        if ($date === null) {
+            return [null, null];
+        }
+
+        return [$date, $this->checkOneOf($line, $row["{$field}_precision"], ['day', 'month', 'year'], $report, "{$field}_precision")];
+    }
+
+    /** A county code, 0 for voters outside the counties, or "all" for Kenya's total as declared. */
+    protected function checkCounty(int $line, string $code, string $nameInSource, ImportReport $report): ?int
+    {
+        if ($code === '0') {
+            return PresidentialVotes::ABROAD;
+        }
+        if ($code === 'all') {
+            return PresidentialVotes::DECLARED;
+        }
+
+        return $this->checkUnit($line, null, 'county', $code, $nameInSource, $report)[1] ?? null;
     }
 
     protected function checkSeat(int $line, string $value, ImportReport $report): ?Seat

@@ -99,7 +99,12 @@ describe('warmData', () => {
             async (name) => (caches[name] ??= fakeCache([])),
             async () => new Response('{}'),
         );
-        expect(Object.keys(caches).sort()).toEqual(['seats', 'stats']);
+        expect(Object.keys(caches).sort()).toEqual([
+            'elections',
+            'nominations',
+            'seats',
+            'stats',
+        ]);
         expect(Object.values(caches).flatMap((c) => [...c.stored]).sort()).toEqual(
             [...urls].sort(),
         );
@@ -108,13 +113,13 @@ describe('warmData', () => {
     it('leaves what is saved alone, and saves no error page', async () => {
         const fetcher = vi.fn(async () => new Response('', { status: 500 }));
         const seats = fakeCache(['/data/seats.json']);
-        const stats = fakeCache([]);
+        const others = fakeCache([]);
         await warmData(
-            async (name) => (name === 'seats' ? seats : stats),
+            async (name) => (name === 'seats' ? seats : others),
             fetcher,
         );
-        expect(fetcher).toHaveBeenCalledOnce();
-        expect(stats.stored.size).toBe(0);
+        expect(fetcher).toHaveBeenCalledTimes(DATA_FILES.length - 1);
+        expect(others.stored.size).toBe(0);
     });
 
     it('does not fail with no connection', async () => {
@@ -136,10 +141,10 @@ describe('savedForOffline', () => {
             url === missing ? undefined : new Response(''),
     });
 
-    it('needs the worker, the page and both data files', async () => {
+    it('needs the worker, the page and every data file', async () => {
         vi.stubGlobal('navigator', { serviceWorker: { controller: {} } });
         expect(await savedForOffline(storage())).toBe(true);
-        for (const url of ['/', '/data/seats.json', '/data/stats.json'])
+        for (const url of ['/', ...DATA_FILES.map((f) => f.url)])
             expect(await savedForOffline(storage(url)), url).toBe(false);
         vi.stubGlobal('navigator', { serviceWorker: { controller: null } });
         expect(await savedForOffline(storage())).toBe(false);

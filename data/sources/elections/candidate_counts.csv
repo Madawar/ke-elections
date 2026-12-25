@@ -1,0 +1,19 @@
+election_year,seat,seats,candidates,independents,women,source_url,source_ref,notes
+2013,president,1,8,0,,https://www.iebc.or.ke/uploads/resources/bvFbkopWOj.pdf,"IEBC, Annual Report 2012–2013, table 7",
+2013,governor,47,237,6,7,https://www.iebc.or.ke/uploads/resources/bvFbkopWOj.pdf,"IEBC, Annual Report 2012–2013, table 7",
+2013,senator,47,244,7,19,https://www.iebc.or.ke/uploads/resources/bvFbkopWOj.pdf,"IEBC, Annual Report 2012–2013, table 7",
+2013,woman_rep,47,303,3,,https://www.iebc.or.ke/uploads/resources/bvFbkopWOj.pdf,"IEBC, Annual Report 2012–2013, table 7",
+2013,mp,290,2098,30,,https://www.iebc.or.ke/uploads/resources/bvFbkopWOj.pdf,"IEBC, Annual Report 2012–2013, table 7",
+2013,mca,1450,9886,112,,https://www.iebc.or.ke/uploads/resources/bvFbkopWOj.pdf,"IEBC, Annual Report 2012–2013, table 7",IEBC’s own tables differ by a few candidates.
+2017,president,1,8,3,0,https://www.iebc.or.ke/uploads/resources/V9UUoGqVBK.pdf,"IEBC, Post-Election Evaluation Report 2017, table 5, and Data Report 2017, table 1",
+2017,governor,47,211,48,9,https://www.iebc.or.ke/uploads/resources/V9UUoGqVBK.pdf,"IEBC, Post-Election Evaluation Report 2017, table 5, and Data Report 2017, table 1",
+2017,senator,47,258,44,20,https://www.iebc.or.ke/uploads/resources/V9UUoGqVBK.pdf,"IEBC, Post-Election Evaluation Report 2017, table 5, and Data Report 2017, table 1",IEBC’s own tables differ by a few candidates.
+2017,woman_rep,47,299,55,298,https://www.iebc.or.ke/uploads/resources/V9UUoGqVBK.pdf,"IEBC, Post-Election Evaluation Report 2017, table 5, and Data Report 2017, table 1",IEBC’s own tables differ by a few candidates.
+2017,mp,290,1893,513,131,https://www.iebc.or.ke/uploads/resources/V9UUoGqVBK.pdf,"IEBC, Post-Election Evaluation Report 2017, table 5, and Data Report 2017, table 1",IEBC’s own tables differ by a few candidates.
+2017,mca,1450,11873,3339,900,https://www.iebc.or.ke/uploads/resources/V9UUoGqVBK.pdf,"IEBC, Post-Election Evaluation Report 2017, table 5, and Data Report 2017, table 1",IEBC’s own tables differ by a few candidates.
+2022,president,1,4,0,0,https://www.iebc.or.ke/uploads/resources/pabjKTV6Xa.pdf,"IEBC, Post-Election Evaluation Report 2022, tables 20 and 25",
+2022,governor,47,266,53,22,https://www.iebc.or.ke/uploads/resources/pabjKTV6Xa.pdf,"IEBC, Post-Election Evaluation Report 2022, tables 20 and 25",
+2022,senator,47,342,54,47,https://www.iebc.or.ke/uploads/resources/pabjKTV6Xa.pdf,"IEBC, Post-Election Evaluation Report 2022, tables 20 and 25",IEBC’s own tables differ by a few candidates.
+2022,woman_rep,47,361,68,360,https://www.iebc.or.ke/uploads/resources/pabjKTV6Xa.pdf,"IEBC, Post-Election Evaluation Report 2022, tables 20 and 25",IEBC’s own tables differ by a few candidates.
+2022,mp,290,2135,555,234,https://www.iebc.or.ke/uploads/resources/pabjKTV6Xa.pdf,"IEBC, Post-Election Evaluation Report 2022, tables 20 and 25",IEBC’s own tables differ by a few candidates.
+2022,mca,1450,12998,3798,1292,https://www.iebc.or.ke/uploads/resources/pabjKTV6Xa.pdf,"IEBC, Post-Election Evaluation Report 2022, tables 20 and 25",IEBC’s own tables differ by a few candidates.

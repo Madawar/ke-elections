@@ -3,7 +3,7 @@ import { TOUR_STEPS } from '@/lib/onboarding';
 import { ATTRIBUTION } from '@/lib/map/theme';
 
 // "Show tips again" starts the first-visit tour over; the page does that.
-defineEmits<{ showTips: [] }>();
+defineEmits<{ showTips: []; sources: [] }>();
 </script>
 
 <template>
@@ -53,5 +53,13 @@ defineEmits<{ showTips: [] }>();
             parties' own colours.
         </p>
         <p class="text-[13px] text-muted-ink">{{ ATTRIBUTION }}</p>
+        <button
+            type="button"
+            data-open-sources
+            class="min-h-11 text-[14px] underline underline-offset-4"
+            @click="$emit('sources')"
+        >
+            See every source
+        </button>
     </div>
 </template>

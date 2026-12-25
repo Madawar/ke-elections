@@ -138,6 +138,24 @@ describe('the sections beside the map', () => {
         expect(f.calls.filter((c) => c === 'back')).toHaveLength(1);
     });
 
+    it('a page under a section is a step of its own: Back returns to the section', () => {
+        const f = fakePort('/county/47');
+        const restore = vi.fn();
+        const h = createFocusHistory(f.port, restore);
+        h.openPage('numbers', county);
+        h.openPage('sources', county);
+        expect(f.entries).toEqual([
+            '/county/47',
+            '/county/47?view=numbers',
+            '/county/47?view=sources',
+        ]);
+        f.go(1);
+        expect(restore).toHaveBeenLastCalledWith(county, {
+            fit: true,
+            page: 'numbers',
+        });
+    });
+
     it('comes back to the section a place was picked in', () => {
         const f = fakePort('/');
         const restore = vi.fn();

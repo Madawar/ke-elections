@@ -37,7 +37,9 @@ import SearchBox from '@/components/map/SearchBox.vue';
 import SeatChips from '@/components/map/SeatChips.vue';
 import TabBar from '@/components/map/TabBar.vue';
 import UnitPanel from '@/components/map/UnitPanel.vue';
+import ElectionsView from '@/components/elections/ElectionsView.vue';
 import NumbersView from '@/components/numbers/NumbersView.vue';
+import SourcesView from '@/components/sources/SourcesView.vue';
 import PlacesView from '@/components/places/PlacesView.vue';
 import type { Picked } from '@/composables/useMap';
 import {
@@ -121,7 +123,14 @@ import {
     settingsCount,
     toggleParty as toggledParties,
 } from '@/lib/legend';
-import { TAB_LABEL, type Tab, tabPageFrom, withTabPage } from '@/lib/tabs';
+import {
+    type TabPage,
+    type View,
+    pageTitle,
+    tabOf,
+    tabPageFrom,
+    withTabPage,
+} from '@/lib/tabs';
 import { type Unit, UnitIndex } from '@/lib/units';
 import {
     type StatKey,
@@ -558,10 +567,12 @@ const isDesktop = useMediaQuery('(min-width: 768px)');
 const snap = ref<'peek' | 'half' | 'full'>('peek');
 const sheetHeight = ref(112);
 // The section on screen, and what the map's own sheet shows: the place, or the map settings.
-const tab = ref<Tab>('map');
+const tab = ref<View>('map');
 const view = ref<'unit' | 'layers'>('unit');
 /** The section beside the map that is open, if any: it stays open when places are picked in it. */
-const openPage = computed(() => (tab.value === 'map' ? null : tab.value));
+const openPage = computed<TabPage | null>(() =>
+    tab.value === 'map' ? null : tab.value,
+);
 // On a phone the tab bar takes the bottom of the screen; the sheet and the sections sit on it.
 const tabBarEl = ref<HTMLElement | null>(null);
 const { height: tabBarHeight } = useElementSize(
@@ -700,10 +711,20 @@ function selectUnit(
 
 // ---- sections ---------------------------------------------------------------------------
 const sheetRef = ref<InstanceType<typeof BottomSheet> | null>(null);
+/** The pages that show the place on the map: each place has its own scroll position there. */
+const BY_PLACE: readonly View[] = ['numbers', 'elections', 'votes'];
+/** Which page of the Elections section is open, if one is. */
+const electionsPage = computed(() =>
+    tab.value === 'elections' ||
+    tab.value === 'votes' ||
+    tab.value === 'alliances'
+        ? tab.value
+        : null,
+);
 /** What the sheet is showing, by name: each keeps its own scroll position. */
 const scrollKeyOf = (unit: Unit | null) =>
-    openPage.value === 'numbers'
-        ? `numbers ${unit ? unit.l + unit.c : 'kenya'}`
+    openPage.value && BY_PLACE.includes(openPage.value)
+        ? `${openPage.value} ${unit ? unit.l + unit.c : 'kenya'}`
         : (openPage.value ?? `map ${unit ? unit.l + unit.c : 'kenya'}`);
 const scrollKey = computed(() =>
     tab.value === 'map' && view.value === 'layers'
@@ -713,7 +734,7 @@ const scrollKey = computed(() =>
           : scrollKeyOf(selection.value),
 );
 /** A tab was pressed. The one already open goes back to its top; the map's also opens its sheet. */
-function onTab(next: Tab) {
+function onTab(next: View) {
     if (next === tab.value) {
         if (next === 'map' && view.value === 'layers') view.value = 'unit';
         else sheetRef.value?.scrollToTop();
@@ -726,7 +747,7 @@ function onTab(next: Tab) {
     if (next === 'map') focusHistory?.closePage(focus);
     else focusHistory?.openPage(next, focus);
 }
-/** A place was picked inside Numbers: its charts, without leaving the section. */
+/** A place was picked inside Numbers or Elections: its figures, without leaving the section. */
 const pickInNumbers = (unit: Unit | null) =>
     selectUnit(unit, { stay: true });
 /** "Show on the map" in Places or Numbers: colour the map by that figure, where the person is. */
@@ -1226,19 +1247,23 @@ const partyName = computed(() =>
         : null,
 );
 const title = computed(
-    () => openPage.value === 'numbers' ? `${panelUnit.value?.n ?? 'Kenya'} in numbers` : openPage.value ? TAB_LABEL[openPage.value] : view.value === 'layers' ? 'Map settings' : partyName.value ?? (panelUnit.value ? panelUnit.value.n : 'Kenya'),
+    () => openPage.value === 'numbers' ? `${panelUnit.value?.n ?? 'Kenya'} in numbers` : openPage.value ? pageTitle(openPage.value) : view.value === 'layers' ? 'Map settings' : partyName.value ?? (panelUnit.value ? panelUnit.value.n : 'Kenya'),
 );
 const subtitle = computed(() => {
     if (openPage.value || view.value === 'layers') return null;
     if (partyName.value) return 'Political party';
     const u = panelUnit.value;
     if (!u) return '47 counties, 290 constituencies, 1,450 wards';
-    const parent = index.value
-        ?.ancestors(u.l, u.c)
-        .find((a) => a.l !== 'province');
-    return parent
-        ? `${LEVEL_NAME[u.l].replace(/^./, (c) => c.toUpperCase())} in ${parent.n}`
-        : LEVEL_NAME[u.l].replace(/^./, (c) => c.toUpperCase());
+    return `${LEVEL_NAME[u.l].replace(/^./, (c) => c.toUpperCase())}${partOf.value.length ? ' in' : ''}`;
+});
+/** The places the open one is in, nearest first: "Ward in Mathare, Nairobi City", each a link. */
+const partOf = computed(() => {
+    const u = panelUnit.value;
+    if (!u || openPage.value || view.value === 'layers' || partyName.value)
+        return [];
+    return (index.value?.ancestors(u.l, u.c) ?? []).filter(
+        (a) => a.l !== 'province',
+    );
 });
 const headTitle = computed(() =>
     props.party?.name
@@ -1518,6 +1543,7 @@ const showView = (v: typeof view.value) => {
                 :chip-label="legend.chipLabel"
                 :rows="legend.rows"
                 :note="legend.note"
+                :note-parts="legend.noteParts"
                 :highlighted="legend.highlighted"
                 :filtered="
                     legend.filtered || (!!mpLegend && mpLegend.filtered)
@@ -1562,7 +1588,7 @@ const showView = (v: typeof view.value) => {
             @height="(h) => (sheetHeight = h)"
         >
             <template #header>
-                <TabBar v-if="isDesktop" wide :tab="tab" @select="onTab" />
+                <TabBar v-if="isDesktop" wide :tab="tabOf(tab)" @select="onTab" />
                 <div class="flex items-start gap-2">
                     <div class="min-w-0 flex-1">
                         <h1
@@ -1577,6 +1603,17 @@ const showView = (v: typeof view.value) => {
                             class="truncate text-[14px] text-muted-ink"
                         >
                             {{ subtitle }}
+                            <template v-for="(a, i) in partOf" :key="a.l"
+                                ><template v-if="i">, </template
+                                ><button
+                                    type="button"
+                                    data-part-of
+                                    class="-my-3 min-h-11 underline decoration-hairline underline-offset-4 hover:decoration-ink"
+                                    @click="selectUnit(a)"
+                                >
+                                    {{ a.n }}
+                                </button></template
+                            >
                         </p>
                     </div>
                     <button
@@ -1627,6 +1664,7 @@ const showView = (v: typeof view.value) => {
                     :focus="focusOf(selection)"
                     @pick="(u) => selectUnit(u)"
                     @show-on-map="showStatOnMap"
+                    @sources="onTab('sources')"
                 />
                 <NumbersView
                     v-else-if="tab === 'numbers' && index"
@@ -1637,10 +1675,30 @@ const showView = (v: typeof view.value) => {
                     @go="pickInNumbers"
                     @show-on-map="showStatOnMap"
                     @share="shareNumbers"
+                    @sources="onTab('sources')"
+                />
+                <ElectionsView
+                    v-else-if="electionsPage && index && manifest"
+                    :page="electionsPage"
+                    :index="index"
+                    :seats="seats"
+                    :theme="theme"
+                    :unit="selection"
+                    :outlines-url="fileUrl(manifest, 'county-outlines.json')"
+                    @page="onTab"
+                    @go="pickInNumbers"
+                    @places="onTab('places')"
                 />
                 <HandbookView
                     v-else-if="tab === 'handbook'"
                     @show-tips="showTipsAgain"
+                    @sources="onTab('sources')"
+                />
+                <SourcesView
+                    v-else-if="tab === 'sources'"
+                    :seats="seats"
+                    :stats="stats"
+                    @handbook="onTab('handbook')"
                 />
             </KeepAlive>
             <LayersPanel
@@ -1687,6 +1745,7 @@ const showView = (v: typeof view.value) => {
                     @share-view="shareView"
                     @share-leaders="shareLeaders"
                     @numbers="onTab('numbers')"
+                    @votes="onTab('votes')"
                 />
                 <NationalOverview
                     v-else
@@ -1701,7 +1760,7 @@ const showView = (v: typeof view.value) => {
             </template>
         </BottomSheet>
         <div v-if="!isDesktop" ref="tabBarEl" class="absolute inset-x-0 bottom-0 z-30">
-            <TabBar :tab="tab" @select="onTab" />
+            <TabBar :tab="tabOf(tab)" @select="onTab" />
         </div>
 
         <LocatorExport

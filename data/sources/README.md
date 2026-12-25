@@ -46,7 +46,20 @@ about this register:
   constituency grew 8.7%. That is what IEBC published, so it is kept as it is: it looks like
   registration centres being filed under a different ward, not people leaving.
 
+Past elections and alliances (`elections/`) are written by `node scripts/data/build-elections.mjs` from
+the research files, each with its own README on how it was made and checked: `docs/research/past-results`
+(presidential votes by county), `past-seats` (winners of 2013 and 2017), `alliances` and `nominations`.
+`elections/nominations_2027.csv` is kept by hand; its rules are in `docs/data-import.md`.
+
 Known gaps:
+- Seven wards have no confirmed winner for 2013 (216, 596, 670, 705, 1276, 1296 and 1300), and other
+  ward results of medium confidence are left out. The app says "No confirmed record".
+- Presidential results are by county only. IEBC's county tables for 2017 and 2022 do not add up
+  exactly to the totals it declared; both are kept as published.
+- An alliance or membership known from one newsroom only is left out of the app and listed in
+  `docs/research/alliances/README.md`.
+- `LMM` for the Linda Mwananchi Movement is our abbreviation: the register of November 2026 still has
+  the party's old name, The Equitable Party (TEP).
 - MCA by-elections between January 2023 and October 2025 may be missing: the IEBC gazette list shows none in that period.
 - For a by-election, the previous holder's `ended_on` is the by-election date (an upper bound), since the gazettes don't give the vacancy date.
 - One nominated MP seat (ANC) is vacant pending a court case over ANC's dissolution.

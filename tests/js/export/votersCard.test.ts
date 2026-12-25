@@ -141,9 +141,18 @@ describe('votersLayout', () => {
                 expect(last.y + last.h).toBeLessThanOrEqual(
                     l.grid.y + l.grid.h + 1,
                 );
+                // A group's name is never smaller than the count under it.
+                for (const g of l.legend)
+                    expect(g.label[0].size, c.name).toBeGreaterThanOrEqual(
+                        g.voters.size,
+                    );
                 const texts = [
                     l.scopeLine,
-                    ...l.legend.flatMap((g) => [g.number, g.label, g.voters]),
+                    ...l.legend.flatMap((g) => [
+                        g.number,
+                        ...g.label,
+                        g.voters,
+                    ]),
                     ...l.years.flatMap((y) => [y.year, y.value]),
                     ...l.note,
                 ].map(textBox);

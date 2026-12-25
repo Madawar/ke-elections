@@ -9,6 +9,7 @@ namespace App\Enums;
  */
 enum Seat: string
 {
+    case President = 'president';
     case Governor = 'governor';
     case Senator = 'senator';
     case WomanRep = 'woman_rep';
@@ -26,7 +27,7 @@ enum Seat: string
             self::Governor, self::Senator, self::WomanRep, self::NominatedMca => 'county',
             self::Mp => 'constituency',
             self::Mca => 'ward',
-            self::NominatedMp, self::NominatedSenator => self::NATIONAL,
+            self::President, self::NominatedMp, self::NominatedSenator => self::NATIONAL,
         };
     }
 

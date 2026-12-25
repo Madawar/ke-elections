@@ -7,6 +7,8 @@ import LeadersStrip from './LeadersStrip.vue';
 import LegendRows from './LegendRows.vue';
 import type { LeaderRow } from '@/lib/leaders';
 import type { LegendRow } from '@/lib/legend';
+import type { Part } from '@/lib/sources';
+import SourceNote from '@/components/sources/SourceNote.vue';
 
 const props = defineProps<{
     title: string;
@@ -16,6 +18,8 @@ const props = defineProps<{
     chipLabel?: string;
     rows: LegendRow[];
     note?: string;
+    /** The same note with its sources as links, when it has them. */
+    noteParts?: readonly Part[];
     /** The keys of the rows whose areas are highlighted on the map; any number, in any order. */
     highlighted?: string[];
     /** Some highlight is on (even one no row stands for): shows "Show all". */
@@ -194,7 +198,8 @@ const sorted = computed(() =>
                     Share this view
                 </button>
             </div>
-            <p v-if="note" class="mt-1 text-[12px] text-muted-ink">
+            <SourceNote v-if="noteParts" class="mt-1" :parts="noteParts" />
+            <p v-else-if="note" class="mt-1 text-[12px] text-muted-ink">
                 {{ note }}
             </p>
         </div>
