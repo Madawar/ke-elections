@@ -40,7 +40,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{
     pick: [unit: Unit];
-    showOnMap: [stat: StatKey];
+    showOnMap: [stat: StatKey, level: MapLevel];
     /** "All sources": the list of every dataset. */
     sources: [];
 }>();
@@ -411,10 +411,11 @@ const hasFigures = computed(() => measures.value.length > 0);
             <button
                 v-if="isStatKey(filter.sort)"
                 type="button"
-                class="min-h-11 text-[14px] underline underline-offset-4"
-                @click="emit('showOnMap', filter.sort)"
+                data-show-on-map
+                class="min-h-11 rounded-md border border-hairline px-3 text-[14px]"
+                @click="emit('showOnMap', filter.sort, filter.level)"
             >
-                Colour the map by this
+                Show on the map
             </button>
         </div>
 

@@ -31,11 +31,16 @@ vi.mock('@/components/map/MapView.vue', () => ({
 import { router } from '@inertiajs/vue3';
 import ShareViewDialog from '@/components/export/ShareViewDialog.vue';
 import NumbersView from '@/components/numbers/NumbersView.vue';
+import Legend from '@/components/map/Legend.vue';
+import MapView from '@/components/map/MapView.vue';
 import PlacesView from '@/components/places/PlacesView.vue';
 import SearchBox from '@/components/map/SearchBox.vue';
+import { scopeLineFor } from '@/lib/export/viewState';
+import type { Colouring } from '@/lib/map/colouring';
 import { installPopStateGate } from '@/lib/map/history';
 import Map from '@/pages/Map.vue';
 import { REGISTER } from '../fixtures/register';
+import { LEADERS_SEATS } from '../leadersFixtures';
 
 installPopStateGate();
 
@@ -213,6 +218,132 @@ describe('the sections of the app', () => {
         await flushPromises();
         expect(current(w)).toBe('map');
         expect(w.text()).toContain('aged 18 to 35');
+    });
+
+    describe('the map as circles sized by voters', () => {
+        // A seat can only be picked once it has holders: placeholders, never real names.
+        const seats = {
+            ...LEADERS_SEATS,
+            totals: { governor: { UDA: 1 }, mp: { ODM: 1, JP: 1 } },
+        };
+        beforeEach(() => {
+            vi.stubGlobal(
+                'fetch',
+                vi.fn((url: string) =>
+                    url.includes('seats.json')
+                        ? Promise.resolve(
+                              new Response(JSON.stringify(seats)),
+                          )
+                        : fakeFetch(url),
+                ),
+            );
+        });
+        const drawn = (w: Page) =>
+            (
+                w.findComponent(MapView).vm.$attrs as {
+                    colouring: Colouring;
+                }
+            ).colouring;
+        const chip = async (w: Page, text: string) => {
+            await w
+                .findAll('[role="radio"]')
+                .find((b) => b.text() === text)!
+                .trigger('click');
+            await flushPromises();
+        };
+        const fromPlaces = async (level: 'county' | 'ward' = 'county') => {
+            const w = await mountPage('/?view=places');
+            w.findComponent(PlacesView).vm.$emit('showOnMap', 'voters', level);
+            await flushPromises();
+            return w;
+        };
+
+        it('draws the voters as circles, for the level Places was on', async () => {
+            const counties = drawn(await fromPlaces());
+            expect(counties.circles?.level).toBe('county');
+            expect(counties.circles?.radius.size).toBe(47);
+            const wards = drawn(await fromPlaces('ward'));
+            expect(wards.circles?.level).toBe('ward');
+            expect(wards.circles?.radius.size).toBe(1450);
+        });
+
+        it('keeps the circles for a seat picked next, coloured by its holders', async () => {
+            const w = await fromPlaces();
+            await chip(w, 'Governor');
+            expect(drawn(w).mode).toEqual({ kind: 'seat', seat: 'governor' });
+            expect(drawn(w).circles?.colour).toBeNull();
+            await chip(w, 'MP');
+            expect(drawn(w).circles?.radius.size).toBe(290);
+        });
+
+        it('goes back to filled areas with the switch, and with None', async () => {
+            const w = await fromPlaces();
+            await chip(w, 'Governor');
+            const size = () => w.find('[data-size-by-voters]');
+            if (!size().exists())
+                await w
+                    .findComponent(Legend)
+                    .get('button[aria-expanded]')
+                    .trigger('click');
+            expect(size().attributes('aria-checked')).toBe('true');
+            await size().trigger('click');
+            await flushPromises();
+            expect(drawn(w).circles).toBeUndefined();
+            await size().trigger('click');
+            await flushPromises();
+            expect(drawn(w).circles).toBeDefined();
+            await chip(w, 'None');
+            await chip(w, 'Governor');
+            expect(drawn(w).circles).toBeUndefined();
+        });
+
+        it('leaves percentages as shading: a share is not an amount', async () => {
+            const w = await mountPage('/?view=places');
+            w.findComponent(PlacesView).vm.$emit('showOnMap', 'youth', 'county');
+            await flushPromises();
+            expect(drawn(w).circles).toBeUndefined();
+        });
+
+        it('inside a county, circles its constituencies only', async () => {
+            const w = await mountPage('/county/32?view=places', {
+                level: 'county',
+                code: 32,
+                name: 'Nakuru',
+                ancestors: [],
+            });
+            w.findComponent(PlacesView).vm.$emit(
+                'showOnMap',
+                'voters',
+                'constituency',
+            );
+            await flushPromises();
+            expect(drawn(w).circles?.level).toBe('constituency');
+            expect(drawn(w).circles?.radius.size).toBe(11);
+        });
+
+        it('opens a shared link with its circles, and tidies the address', async () => {
+            const w = await mountPage('/?seat=mp&size=voters');
+            expect(drawn(w).circles?.level).toBe('constituency');
+            expect(path()).toBe('/');
+        });
+
+        it('shares what is on screen, saying what the size means', async () => {
+            const w = await mountPage('/?seat=mp&size=voters');
+            if (!w.find('[data-share-view]').exists())
+                await w
+                    .findComponent(Legend)
+                    .get('button[aria-expanded]')
+                    .trigger('click');
+            await w.get('[data-share-view]').trigger('click');
+            await flushPromises();
+            const view = w.findComponent(ShareViewDialog).props('view') as never;
+            expect(scopeLineFor(view)).toContain(
+                'Size: registered voters, 8 December 2026',
+            );
+            expect((view as { path: string }).path).toBe(
+                '/?seat=mp&size=voters',
+            );
+        });
     });
 
     it('shares the numbers of the place on show', async () => {

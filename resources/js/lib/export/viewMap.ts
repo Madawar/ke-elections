@@ -3,6 +3,7 @@
 // the card's map box size with the card's own background so the map sits on the card. Seat
 // colours are drawn solid, so the map matches the card's bars.
 import type { LayerSpecification, StyleSpecification } from 'maplibre-gl';
+import { fitCircles } from '@/lib/map/circles';
 import type { Colouring } from '@/lib/map/colouring';
 import { SEAT_LEVEL } from '@/lib/map/colouring';
 import { KENYA_BOUNDS, type MapLevel } from '@/lib/map/levels';
@@ -18,7 +19,7 @@ import type { UnitIndex } from '@/lib/units';
 import type { Box } from './layout';
 import { unitStyle } from './locator';
 import { renderMapImage } from './renderMapImage';
-import type { ViewState } from './viewState';
+import type { SizedSeats, ViewState } from './viewState';
 
 /**
  * What the map image reads of a card: the seat to colour by, the parties to highlight, the focus
@@ -57,6 +58,8 @@ export type ViewMapSpec = Pick<
      * should be the seat held at the mark's level (`mca` for a ward, `mp` for a constituency).
      */
     mark?: { level: 'constituency' | 'ward'; code: number };
+    /** Draw the seats as circles sized by their voters, over plain land. */
+    sized?: SizedSeats | null;
     /** Draw the map on the theme's surface colour (a paper on the card), not its land colour. */
     onSurface?: boolean;
 };
@@ -182,7 +185,19 @@ export function viewStyle(
     /** The map's box on the card: with it, a marked unit too small to find is ringed. */
     map?: Box,
 ): StyleSpecification {
-    const colouring = viewColouring(view, ctx.seats, theme);
+    const seatColours = viewColouring(view, ctx.seats, theme);
+    const colouring: Colouring = view.sized
+        ? {
+              ...seatColours,
+              circles: map
+                  ? fitCircles(
+                        view.sized.circles,
+                        view.focus?.b ?? KENYA_BOUNDS,
+                        map,
+                    )
+                  : view.sized.circles,
+          }
+        : seatColours;
     const unit = view.focus
         ? ctx.index.get(view.focus.level, view.focus.code)
         : undefined;
@@ -224,7 +239,9 @@ export function viewStyle(
         .filter(
             (l) =>
                 l.id !== 'overlays-anchor' &&
-                l.type !== 'symbol' &&
+                (l.type !== 'symbol' ||
+                    // Without a name, a circle cannot be told from its neighbours.
+                    (l.id === 'circle-labels' && !!view.sized)) &&
                 (wardLines || !l.id.startsWith('wards-line')),
         )
         .map((l): LayerSpecification =>

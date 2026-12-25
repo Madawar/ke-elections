@@ -48,6 +48,7 @@ import {
     announceSelection,
 } from '@/lib/map/announce';
 import { CHIPS_BESIDE_SEARCH, mapPadding } from '@/lib/map/camera';
+import { circlesFor, radiusAt, sizeKeys } from '@/lib/map/circles';
 import {
     COUNTY_SEATS,
     COUNTY_SEAT_KEYS,
@@ -55,11 +56,13 @@ import {
     type Colouring,
     type SeatKey,
     NO_COLOURING,
+    SEAT_LEVEL,
     isSeatMode as isSeatColouring,
 } from '@/lib/map/colouring';
 import {
     CONSTITUENCY_MIN_ZOOM,
     FADE,
+    KENYA_BOUNDS,
     type MapLevel,
     zoomOutTarget,
 } from '@/lib/map/levels';
@@ -70,7 +73,7 @@ import {
     rememberLevel,
     validSeatModes,
 } from '@/lib/map/seatMode';
-import type { FocusSelection } from '@/lib/map/focus';
+import { type FocusSelection, inside } from '@/lib/map/focus';
 import {
     type FocusHistory,
     type FocusHistoryPort,
@@ -87,7 +90,7 @@ import {
 } from '@/lib/leaders';
 import { findContaining } from '@/lib/map/locate';
 import { type MapOverlay, OVERLAYS } from '@/lib/map/overlays';
-import { fileUrl } from '@/lib/map/style';
+import { MAP_LEVELS, fileUrl } from '@/lib/map/style';
 import { type PersonResult, SEAT_TITLE } from '@/lib/search';
 import { SEAT_COLOURS, THEMES } from '@/lib/map/theme';
 import { formatAsOf } from '@/lib/export/format';
@@ -136,14 +139,17 @@ import {
     type StatKey,
     type StatsData,
     EMPTY_STATS,
+    buildCircleLegend,
     buildStatLegend,
     STAT_KEYS,
     STAT_LABEL,
+    STAT_RAMPS,
     formatMeasure,
     isStatKey,
     loadStats,
     statAvailable,
     statColouring,
+    statLevel,
     statValues,
 } from '@/lib/stats';
 
@@ -345,7 +351,88 @@ function modeFor(unit: Unit | null): ColourKey {
         : mode;
 }
 
-const colouring = computed<Colouring>(() => {
+// ---- circles sized by people ---------------------------------------------------------------
+// A number of people is drawn as a circle on each place, not as a shade over its land: Nairobi
+// City has the most voters and almost no land. The same circles can carry a seat's colours.
+/** "Size by registered voters", in the legend of a seat colouring. */
+const sized = ref(false);
+/** Which units the voters' circles stand for across Kenya (inside a place: the units in it). */
+const circleLevel = ref<MapLevel>('county');
+watch(colourKey, (k, before) => {
+    // From the voters to a seat, the circles stay and take the seat's colours.
+    if (before === 'voters' && isSeatKey(k)) sized.value = true;
+    else if (!isSeatKey(k)) sized.value = false;
+});
+const isSeatKey = (k: ColourKey): k is SeatKey => k in SEAT_LEVEL;
+const DEPTH = { county: 1, constituency: 2, ward: 3 } as const;
+/** What the circles would stand for and count with this colouring, or null when they mean nothing. */
+const circleSpec = computed(() => {
+    const k = colourKey.value;
+    const focus = focusOf(selection.value);
+    const level: MapLevel | null = isSeatKey(k)
+        ? SEAT_LEVEL[k]
+        : k === 'population'
+          ? 'county'
+          : k !== 'voters'
+            ? null
+            : focus
+              ? statLevel('voters', focus.level)
+              : circleLevel.value;
+    // One circle on its own compares with nothing: inside a place, its parts are needed.
+    if (!level || !index.value || (focus && DEPTH[level] <= DEPTH[focus.level]))
+        return null;
+    const stat: StatKey = k === 'population' ? 'population' : 'voters';
+    const every = statValues(stats.value, stat, level);
+    if (every.size === 0) return null;
+    if (!focus) return { stat, level, values: every, bounds: KENYA_BOUNDS };
+    const within = inside(focus, index.value);
+    const codes = level === 'ward' ? within.wards : within.constituencies;
+    const bounds = boundsOf(focus.level, focus.code);
+    const values = new Map(
+        codes.flatMap((c) => {
+            const n = every.get(c);
+            return n === undefined ? [] : [[c, n] as const];
+        }),
+    );
+    return bounds && values.size > 1 ? { stat, level, values, bounds } : null;
+});
+const circles = computed(() => {
+    const spec = circleSpec.value;
+    const k = colourKey.value;
+    if (!spec || (isSeatKey(k) && !sized.value)) return null;
+    return circlesFor(
+        spec.values,
+        spec.level,
+        spec.bounds,
+        isSeatKey(k) ? null : STAT_RAMPS[theme.value][3],
+    );
+});
+const circleKey = computed(() => {
+    const spec = circleSpec.value;
+    const c = circles.value;
+    if (!spec || !c) return null;
+    return {
+        sizes: sizeKeys(spec.values, c).map((s) => ({
+            name: index.value?.get(c.level, s.code)?.n ?? '',
+            value: formatMeasure(spec.stat, s.value),
+            radius: s.radius,
+        })),
+        scale: radiusAt(1, c.zoom, mapRef.value?.zoom ?? c.zoom),
+        what: spec.stat === 'population' ? 'people' : 'registered voters',
+        levels:
+            colourKey.value === 'voters' && !focusOf(selection.value)
+                ? MAP_LEVELS
+                : [],
+        level: c.level,
+    };
+});
+
+const colouring = computed<Colouring>(() => ({
+    ...areaColouring.value,
+    ...(circles.value ? { circles: circles.value } : {}),
+}));
+/** The colouring as filled areas, which image exports still use. */
+const areaColouring = computed<Colouring>(() => {
     const k = colourKey.value;
     if (k === 'none') return NO_COLOURING;
     if (k === 'province')
@@ -418,6 +505,7 @@ watch(mpOutlines, (on) => {
 const outlinesOn = computed(
     () =>
         colourKey.value === 'mca' &&
+        !sized.value &&
         mpOutlines.value &&
         focusOf(selection.value)?.level !== 'ward',
 );
@@ -475,6 +563,13 @@ const legend = computed(() => {
         if (!statAvailable(stats.value, k)) return null;
         const focus = focusOf(selection.value);
         const unit = focus && index.value?.get(focus.level, focus.code);
+        if (circles.value)
+            return buildCircleLegend(
+                stats.value,
+                k,
+                circles.value.level,
+                unit ? unit.n : null,
+            );
         return buildStatLegend(
             stats.value,
             statColouring(stats.value, k, focus?.level ?? null, {
@@ -531,16 +626,22 @@ watch(colourKey, (k) => {
  * data is in, then leaves the address bar on the plain unit path.
  */
 function applySharedView(data: SeatsData) {
-    const { seat, parties } = parseViewQuery(location.search, data);
+    const { seat, parties, sized: bySize } = parseViewQuery(
+        location.search,
+        data,
+    );
     if (seat) {
         chooseMode(seat, { save: false });
         onlyParties.value = parties;
+        // After the watcher that puts a new colouring back to filled areas.
+        if (bySize) void nextTick(() => (sized.value = true));
     }
-    // Take only our own two parameters off the address; anything else (utm_…) stays.
+    // Take only our own parameters off the address; anything else (utm_…) stays.
     const query = new URLSearchParams(location.search);
     if (query.has('seat') || query.has('parties')) {
         query.delete('seat');
         query.delete('parties');
+        query.delete('size');
         const rest = query.toString();
         history.replaceState(
             history.state,
@@ -751,9 +852,10 @@ function onTab(next: View) {
 const pickInNumbers = (unit: Unit | null) =>
     selectUnit(unit, { stay: true });
 /** "Show on the map" in Places or Numbers: colour the map by that figure, where the person is. */
-function showStatOnMap(stat: StatKey) {
+function showStatOnMap(stat: StatKey, level?: MapLevel) {
     onTab('map');
     chooseMode(stat);
+    circleLevel.value = level ?? 'county';
     view.value = 'unit';
     if (snap.value === 'full') snap.value = 'half';
 }
@@ -1352,6 +1454,14 @@ function shareView() {
             theme: theme.value,
             mpOutlines: mpOutlines.value,
             onlyMp: onlyMpParties.value,
+            sized:
+                circles.value && stats.value.voters
+                    ? {
+                          circles: circles.value,
+                          sourceUrl: stats.value.voters.source_url,
+                          asOf: stats.value.voters.as_of,
+                      }
+                    : null,
         }),
         leadersOf(focus),
         !focus &&
@@ -1556,6 +1666,12 @@ const showView = (v: typeof view.value) => {
                     }
                 "
                 fill-title="MCAs (fill)"
+                :circles="circleKey"
+                :sized="
+                    isSeatKey(colourKey) && circleSpec ? sized : null
+                "
+                @size="(on) => (sized = on)"
+                @circle-level="(l) => (circleLevel = l)"
                 :shareable="canShareView"
                 :share-emphasis="
                     canShareView &&
@@ -1772,7 +1888,7 @@ const showView = (v: typeof view.value) => {
             :manifest="manifest"
             :province-of-county="provinceOfCounty"
             :theme="THEMES[theme]"
-            :colouring="colouring"
+            :colouring="areaColouring"
             :show-surroundings="showSurroundings"
             @update:open="(v) => !v && (exportUnit = null)"
         />

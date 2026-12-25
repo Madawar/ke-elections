@@ -6,6 +6,7 @@
 // `ViewState` union later with its own `kind`; the card and caption switch on `kind`.
 import { type LeaderRow, leaderSources, leadersFor } from '@/lib/leaders';
 import { SEAT_LABEL, buildLegend, shareOf } from '@/lib/legend';
+import type { Circles } from '@/lib/map/circles';
 import {
     COUNTY_SEATS,
     type SeatKey,
@@ -28,7 +29,7 @@ import {
 } from '@/lib/seats';
 import { SEAT_TITLE } from '@/lib/search';
 import type { Level, UnitIndex } from '@/lib/units';
-import { sourceLine, sourceParts } from './format';
+import { formatAsOf, sourceLine, sourceParts } from './format';
 import { type SeatMix, seatMix } from './seatMix';
 
 export const SEAT_KEYS = Object.keys(SEAT_LABEL) as SeatKey[];
@@ -116,8 +117,18 @@ export interface PartyView {
     /** The same sources one by one, for text that has to stay short (the X caption). */
     sources: string[];
     sample: boolean;
-    /** The deep link to this view: unit path plus `?seat=…&parties=…`. */
+    /** The seats are circles sized by their registered voters, not filled areas. */
+    sized: SizedSeats | null;
+    /** The deep link to this view: unit path plus `?seat=…&parties=…` (and `&size=voters`). */
     path: string;
+}
+
+/** "Size by registered voters" as a card draws it, with where the voters' numbers are from. */
+export interface SizedSeats {
+    circles: Circles;
+    sourceUrl: string;
+    /** "YYYY-MM-DD" */
+    asOf: string;
 }
 
 export interface SingleSeat {
@@ -151,6 +162,8 @@ export interface SnapshotInput {
     mpOutlines?: boolean;
     /** The highlight of the MP outlines. */
     onlyMp?: readonly string[];
+    /** The map shows the seats as circles sized by their voters. */
+    sized?: SizedSeats | null;
 }
 
 const fmt = (n: number) => n.toLocaleString('en-GB');
@@ -193,7 +206,7 @@ export function viewPath(
 export function parseViewQuery(
     search: string,
     seats: SeatsData,
-): { seat: SeatMode | null; parties: string[] } {
+): { seat: SeatMode | null; parties: string[]; sized: boolean } {
     const q = new URLSearchParams(search);
     const raw = q.get('seat');
     // `seat=county_seats` is the striped view of the three county seats.
@@ -219,7 +232,11 @@ export function parseViewQuery(
         const known_ = known.get(t);
         return known_ ? [known_] : [];
     });
-    return { seat, parties: seat ? [...new Set(parties)] : [] };
+    return {
+        seat,
+        parties: seat ? [...new Set(parties)] : [],
+        sized: !!seat && seat !== COUNTY_SEATS && q.get('size') === 'voters',
+    };
 }
 
 /**
@@ -249,6 +266,7 @@ export function snapshotView({
     sample = false,
     mpOutlines = true,
     onlyMp = [],
+    sized = null,
 }: SnapshotInput): PartyView {
     const scope = legendScope(index, seat, focus);
     const legend = buildLegend(
@@ -355,6 +373,7 @@ export function snapshotView({
         ...holdersInView.map((h) => h.source_url),
         ...leaderSources(leaders),
         ...(outlineScope ? seatSources(seats, 'mp', outlineScope.codes) : []),
+        ...(sized ? [sized.sourceUrl] : []),
     ];
 
     return {
@@ -393,11 +412,12 @@ export function snapshotView({
         source: sourceLine(sourceUrls),
         sources: sourceParts(sourceUrls),
         sample,
-        path: viewPath(seat, focus && focusUnit ? focus : null, only, {
+        sized,
+        path: `${viewPath(seat, focus && focusUnit ? focus : null, only, {
             members: legend.members.other ?? [],
             uncoloured: (a) =>
                 !hasOwnColour(a, partyColours(seats).get(a) ?? OTHER),
-        }),
+        })}${sized ? '&size=voters' : ''}`,
     };
 }
 
@@ -477,6 +497,7 @@ export function withTheme(
         sample: view.sample,
         mpOutlines: view.outline,
         onlyMp: view.onlyMp,
+        sized: view.sized,
     });
 }
 
@@ -497,6 +518,13 @@ const LEVEL_SUFFIX: Record<Level, string> = {
  * Mathare constituency" for a single seat), plus what is highlighted.
  */
 export function scopeLineFor(view: ViewState): string {
+    const line = scopeText(view);
+    // What the circles mean, and that the colour is a different fact from the size.
+    return view.sized
+        ? `${line}. Size: registered voters, ${formatAsOf(view.sized.asOf)}. Colour: who holds the seat`
+        : line;
+}
+function scopeText(view: ViewState): string {
     const place = view.scope
         ? `${view.scope.name}${LEVEL_SUFFIX[view.scope.level]}`
         : 'Kenya';

@@ -13,6 +13,7 @@ import {
     isFinerThanSeat,
     pinnedLevel,
 } from './colouring';
+import { type Circles, radiusExpression } from './circles';
 import { patternId } from './stripes';
 import { type MapLevel, levelOpacityStops } from './levels';
 import type { MapTheme } from './theme';
@@ -140,6 +141,8 @@ function lineLayers(
     cased: boolean,
     focus?: FocusStyle,
     outline?: OutlineColouring,
+    /** Under circles the borders only say where they are: this much of their strength. */
+    quiet = 1,
 ): LayerSpecification[] {
     const width = (stops: number[]) =>
         [
@@ -156,10 +159,12 @@ function lineLayers(
         source: 'counties' | 'constituencies' | 'wards',
     ): ExpressionSpecification | number => {
         const outside = focus?.outside?.[source];
-        const fade = (v: number) =>
-            outside
+        const fade = (own: number) => {
+            const v = own * quiet;
+            return outside
                 ? (['case', outside, v * OUTSIDE_LINE_FACTOR, v] as never)
                 : v;
+        };
         if (stops.length === 1) return fade(stops[0]) as never;
         return [
             'interpolate',
@@ -461,10 +466,129 @@ function seatLabelLayers(
     return { badge, wardNames };
 }
 
+/** Where a level's circles start to carry their names, when all of Kenya's are drawn. */
+const CIRCLE_LABELS_FROM: Record<MapLevel, number> = {
+    county: 0,
+    constituency: 6.6,
+    ward: 9.1,
+};
+/** A circle this wide holds its own label; a smaller one has it underneath. */
+const HOLDS_LABEL = 13;
+const CIRCLE_LINE_FACTOR = 0.4;
+/** The layers a restyle sets in full: their filter and layout, not only their paint. */
+export const CIRCLE_LAYERS = ['circles', 'circle-labels'] as const;
+
+/**
+ * The circles sized by people, and a label on each: its name and its number, the largest first, so
+ * the most populous place is never the one left unnamed. Always in the style, empty when off.
+ */
+function circleLayers(
+    theme: MapTheme,
+    colouring: Colouring,
+    focused: boolean,
+): { circles: LayerSpecification; labels: LayerSpecification } {
+    const c: Circles | undefined = colouring.circles;
+    const filter = c
+        ? [
+              'all',
+              ['==', ['get', 'level'], c.level],
+              ['in', ['get', 'code'], ['literal', [...c.radius.keys()]]],
+          ]
+        : NO_LABELS;
+    const bySize = c
+        ? [
+              'match',
+              ['get', 'code'],
+              ...[...c.radius].flatMap(([code, r]) => [code, -r]),
+              0,
+          ]
+        : 0;
+    const scale = c?.labels ?? 1;
+    const under = [...(c?.radius ?? [])].filter(
+        ([, r]) => r < HOLDS_LABEL * scale,
+    );
+    const place = <T,>(small: (r: number) => T, large: T) =>
+        under.length
+            ? [
+                  'match',
+                  ['get', 'code'],
+                  ...under.flatMap(([code, r]) => [code, small(r)]),
+                  large,
+              ]
+            : large;
+    return {
+        circles: {
+            id: 'circles',
+            type: 'circle',
+            source: 'labels',
+            filter,
+            // The largest underneath, so a small neighbour is never hidden.
+            layout: { 'circle-sort-key': bySize },
+            paint: {
+                'circle-radius': c ? radiusExpression(c) : 0,
+                'circle-color': c
+                    ? (c.colour ??
+                      codeColour(colouring.colours, colouring.fallback))
+                    : theme.noData,
+                'circle-opacity': 0.88,
+                'circle-stroke-color': theme.ground,
+                'circle-stroke-width': 1,
+            },
+        } as unknown as LayerSpecification,
+        labels: {
+            id: 'circle-labels',
+            type: 'symbol',
+            source: 'labels',
+            minzoom: c && !focused ? CIRCLE_LABELS_FROM[c.level] : 0,
+            filter,
+            layout: {
+                'text-field': c
+                    ? [
+                          'format',
+                          ['get', 'name'],
+                          {},
+                          '\n',
+                          {},
+                          codeColour(c.figures, ''),
+                          { 'font-scale': 0.92 },
+                      ]
+                    : '',
+                'text-font': ['Noto Sans Medium'],
+                'text-size': [
+                    'interpolate',
+                    ['linear'],
+                    ['zoom'],
+                    4,
+                    10.5 * scale,
+                    9,
+                    13 * scale,
+                ],
+                'text-anchor': place(() => 'top', 'center'),
+                'text-offset': place(
+                    (r) => ['literal', [0, Number(((r / scale + 1) / 11).toFixed(2))]],
+                    ['literal', [0, 0]] as unknown[],
+                ),
+                'text-allow-overlap': false,
+                'text-padding': 2,
+                'text-max-width': 7,
+                'text-line-height': 1.1,
+                'symbol-sort-key': bySize,
+            },
+            paint: {
+                'text-color': theme.label,
+                'text-halo-color': theme.labelHalo,
+                'text-halo-width': 1.6 * scale,
+            },
+        } as unknown as LayerSpecification,
+    };
+}
+
 function labelLayers(
     theme: MapTheme,
     showProvinces: boolean,
     seat: { badge: LayerSpecification; wardNames: LayerSpecification },
+    /** The level whose units are drawn as circles, which carry their own labels. */
+    circled?: MapLevel,
 ): LayerSpecification[] {
     const opacity = (stops: number[]) =>
         [
@@ -503,7 +627,7 @@ function labelLayers(
                 'text-color': theme.label,
                 'text-halo-color': theme.labelHalo,
                 'text-halo-width': 1.6,
-                'text-opacity': opacity(textOpacity),
+                'text-opacity': level === circled ? 0 : opacity(textOpacity),
             },
         }) as LayerSpecification;
     return [
@@ -592,11 +716,14 @@ export function buildStyle({
         data: fileUrl(manifest, file),
         promoteId: 'code',
     });
+    const circles = circleLayers(theme, colouring, focus !== undefined);
+    // Under circles the land is plain: the colour is the circles' alone.
+    const filled = colouring.circles ? NO_COLOURING : colouring;
     const fills = (['county', 'constituency', 'ward'] as MapLevel[]).map(
         (level): LayerSpecification => {
             // "County seats": each county's stripes. Outside the focused unit it is one neutral
             // grey, as every other colour is.
-            const pattern = fillPattern(colouring, level);
+            const pattern = fillPattern(filled, level);
             const outside = focus?.outside?.[SOURCE_OF[level]];
             const neutral = patternId([theme.muted, theme.muted, theme.muted]);
             return {
@@ -613,7 +740,7 @@ export function buildStyle({
                       }),
                 'fill-color': focusedColour(
                     fillColor(
-                        colouring,
+                        filled,
                         level,
                         provinceOfCounty,
                         theme.ink,
@@ -624,7 +751,7 @@ export function buildStyle({
                 ) as string,
                 'fill-opacity': fillOpacity(
                     level,
-                    colouring,
+                    filled,
                     focus?.outside?.[SOURCE_OF[level]],
                     focus?.level,
                     seatFillOpacity,
@@ -680,10 +807,12 @@ export function buildStyle({
             ...fills,
             ...lineLayers(
                 theme,
-                colouring.mode.kind !== 'none',
+                filled.mode.kind !== 'none',
                 focus,
-                colouring.outline,
+                filled.outline,
+                colouring.circles ? CIRCLE_LINE_FACTOR : 1,
             ),
+            circles.circles,
             {
                 id: 'overlays-anchor',
                 type: 'background',
@@ -693,8 +822,10 @@ export function buildStyle({
             ...labelLayers(
                 theme,
                 colouring.mode.kind === 'province',
-                seatLabelLayers(theme, colouring, focus),
+                seatLabelLayers(theme, filled, focus),
+                colouring.circles?.level,
             ),
+            circles.labels,
         ],
     };
 }

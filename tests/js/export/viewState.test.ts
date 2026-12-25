@@ -191,20 +191,30 @@ describe('deep link', () => {
         expect(viewPath('mp', null, ['WDM-K'])).toBe('/?seat=mp&parties=wdm-k');
     });
 
+    it('keeps the circles in the link, for one seat only', () => {
+        const sized = (q: string) => parseViewQuery(q, VIEW_SEATS).sized;
+        expect(sized('?seat=mp&size=voters')).toBe(true);
+        expect(sized('?seat=mp&size=land')).toBe(false);
+        expect(sized('?seat=county_seats&size=voters')).toBe(false);
+        expect(sized('?size=voters')).toBe(false);
+    });
+
     it('restores the seat and the parties from the query', () => {
         expect(parseViewQuery('?seat=mca&parties=uda,odm', VIEW_SEATS)).toEqual(
-            { seat: 'mca', parties: ['UDA', 'ODM'] },
+            { seat: 'mca', parties: ['UDA', 'ODM'], sized: false },
         );
         expect(
             parseViewQuery('?seat=mp&parties=wdm-k,nope', VIEW_SEATS),
-        ).toEqual({ seat: 'mp', parties: ['WDM-K'] });
+        ).toEqual({ seat: 'mp', parties: ['WDM-K'], sized: false });
         expect(parseViewQuery('?seat=president', VIEW_SEATS)).toEqual({
             seat: null,
             parties: [],
+            sized: false,
         });
         expect(parseViewQuery('', VIEW_SEATS)).toEqual({
             seat: null,
             parties: [],
+            sized: false,
         });
     });
 });

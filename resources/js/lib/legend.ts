@@ -49,6 +49,14 @@ export function shareOf(count: number, total: number): string {
     return count > 0 && p < 0.5 ? '<1%' : `${Math.round(p)}%`;
 }
 
+/** A circle in the key of a map drawn as circles: a real place, its number and its size. */
+export interface LegendSize {
+    name: string;
+    value: string;
+    /** In pixels at the zoom the circles were made for (`Circles.zoom`). */
+    radius: number;
+}
+
 export interface LegendModel {
     title: string;
     /** The collapsed chip says what is highlighted, so a phone shows it with the legend closed. */

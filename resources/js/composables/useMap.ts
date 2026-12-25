@@ -25,7 +25,13 @@ import {
 } from '@/lib/map/levels';
 import { type MapOverlay, overlaySourceId } from '@/lib/map/overlays';
 import { addStripeImage } from '@/lib/map/stripes';
-import { MAP_LEVELS, SOURCE_OF, buildStyle, fileUrl } from '@/lib/map/style';
+import {
+    CIRCLE_LAYERS,
+    MAP_LEVELS,
+    SOURCE_OF,
+    buildStyle,
+    fileUrl,
+} from '@/lib/map/style';
 import type { ThemeName } from '@/lib/map/theme';
 import { THEMES } from '@/lib/map/theme';
 import { supportsWebGL2 } from '@/lib/map/webgl';
@@ -229,6 +235,20 @@ export function useMap(
             )?.visibility;
             if (visibility && !overlayLayers.has(layer.id))
                 m.setLayoutProperty(layer.id, 'visibility', visibility);
+            // The circles are another set of units with each colouring and focus.
+            if ((CIRCLE_LAYERS as readonly string[]).includes(layer.id)) {
+                m.setFilter(
+                    layer.id,
+                    (layer as { filter?: FilterSpecification }).filter,
+                );
+                for (const [key, value] of Object.entries(layer.layout ?? {}))
+                    m.setLayoutProperty(layer.id, key as never, value as never);
+                m.setLayerZoomRange(
+                    layer.id,
+                    (layer as { minzoom?: number }).minzoom ?? 0,
+                    24,
+                );
+            }
             // The seat labels (the MP badges, the selected ward's MCA name) change their text
             // with the colouring and the focus.
             if (SEAT_LABEL_LAYERS.has(layer.id)) {
@@ -356,7 +376,28 @@ export function useMap(
      * focus is read as the constituency drawn in its place until the ward geometry has loaded.
      */
     const tapAt = (e: MapMouseEvent) =>
+        circleAt(e.point) ??
         tapTarget(drawnFocus(), featuresAt(e.point), { surroundings });
+
+    /**
+     * The circle under the point, which can reach past its own borders (Nairobi City's covers part
+     * of Kiambu). Only where its units are what a tap picks here: the level inside the focus.
+     */
+    function circleAt(point: MapMouseEvent['point']): Picked | null {
+        const level = opts.colouring.value.circles?.level;
+        const next = focus
+            ? ({ county: 'constituency', constituency: 'ward', ward: null } as const)[
+                  focus.level
+              ]
+            : 'county';
+        if (!level || level !== next || !map.value?.getLayer('circles'))
+            return null;
+        const [top] = map.value.queryRenderedFeatures(point, {
+            layers: ['circles'],
+        });
+        const code = top?.properties?.code;
+        return typeof code === 'number' ? { level, code } : null;
+    }
 
     /** The zoom the camera would fit this unit at, with the current padding. */
     function fitZoomOf(sel: FocusSelection): number {
