@@ -1,0 +1,155 @@
+<script setup lang="ts">
+// The Elections section: the coming election, how Kenya voted before, and how the parties have
+// grouped and regrouped. Three pages with addresses of their own, switched at the top. Its data is
+// fetched the first time the section is opened.
+import { computed, onMounted, ref, shallowRef } from 'vue';
+import PlaceTrail from '@/components/places/PlaceTrail.vue';
+import {
+    type CountyOutlines,
+    type ElectionsData,
+    loadElections,
+} from '@/lib/elections';
+import type { ThemeName } from '@/lib/map/theme';
+import { type NominationsData, loadNominations } from '@/lib/nominations';
+import type { SeatsData } from '@/lib/seats';
+import type { TabPage } from '@/lib/tabs';
+import type { Unit, UnitIndex } from '@/lib/units';
+import NextElection from './NextElection.vue';
+import PartyAlliances from './PartyAlliances.vue';
+import PastVotes from './PastVotes.vue';
+
+const props = defineProps<{
+    page: 'elections' | 'votes' | 'alliances';
+    index: UnitIndex;
+    seats: SeatsData;
+    theme: ThemeName;
+    unit: Unit | null;
+    /** The address of the county outlines (public/boundaries/). */
+    outlinesUrl: string;
+}>();
+const emit = defineEmits<{
+    page: [page: TabPage];
+    go: [unit: Unit | null];
+    places: [];
+}>();
+
+const elections = shallowRef<ElectionsData | null>(null);
+const nominations = shallowRef<NominationsData | null>(null);
+const outlines = shallowRef<CountyOutlines | null>(null);
+const loading = ref(false);
+async function load() {
+    if (loading.value) return;
+    loading.value = true;
+    await Promise.all([
+        elections.value ??
+            loadElections().then((d) => (elections.value = d), console.error),
+        nominations.value ??
+            loadNominations().then(
+                (d) => (nominations.value = d),
+                console.error,
+            ),
+        outlines.value ??
+            fetch(props.outlinesUrl)
+                .then((r) => {
+                    if (!r.ok) throw new Error(`${r.url}: ${r.status}`);
+                    return r.json();
+                })
+                .then((d) => (outlines.value = d), console.error),
+    ]);
+    loading.value = false;
+}
+onMounted(load);
+
+const PAGES = [
+    { page: 'elections', label: '2027' },
+    { page: 'votes', label: 'Past votes' },
+    { page: 'alliances', label: 'Alliances' },
+] as const;
+const ready = computed(
+    () => elections.value !== null && elections.value.presidential.length > 0,
+);
+</script>
+
+<template>
+    <div class="text-ink">
+        <div
+            class="mb-4 grid grid-cols-3 rounded-md border border-ink p-0.5"
+            role="group"
+            aria-label="Elections"
+        >
+            <button
+                v-for="p in PAGES"
+                :key="p.page"
+                type="button"
+                :data-elections-page="p.page"
+                :aria-pressed="page === p.page"
+                class="min-h-11 rounded-[4px] px-1 text-[14px]"
+                :class="
+                    page === p.page ? 'bg-ink font-medium text-surface' : ''
+                "
+                @click="page !== p.page && emit('page', p.page)"
+            >
+                {{ p.label }}
+            </button>
+        </div>
+        <PlaceTrail
+            v-if="page !== 'alliances'"
+            :index="index"
+            :unit="unit"
+            @go="(u) => emit('go', u)"
+        />
+
+        <NextElection
+            v-if="page === 'elections'"
+            :index="index"
+            :seats="seats"
+            :nominations="nominations"
+            :contests="elections?.contests ?? []"
+            :unit="unit"
+            @handbook="emit('page', 'handbook')"
+            @places="emit('places')"
+        />
+        <template v-else-if="ready">
+            <PastVotes
+                v-if="page === 'votes'"
+                :index="index"
+                :seats="seats"
+                :elections="elections!"
+                :outlines="outlines"
+                :theme="theme"
+                :unit="unit"
+                @go="(u) => emit('go', u)"
+            />
+            <PartyAlliances
+                v-else
+                :elections="elections!"
+                :seats="seats"
+                :checked-on="nominations?.checked_on ?? null"
+            />
+        </template>
+        <p v-else-if="loading" class="py-6 text-[15px] text-muted-ink">
+            Loading the results
+        </p>
+        <div v-else class="py-6 text-[15px]">
+            <p>
+                The results have not loaded. Connect to the internet and try
+                again; after that they work offline too.
+            </p>
+            <button
+                type="button"
+                class="mt-3 min-h-11 rounded-md bg-ink px-4 font-medium text-surface"
+                @click="load"
+            >
+                Try again
+            </button>
+        </div>
+        <button
+            type="button"
+            data-open-sources
+            class="mt-8 min-h-11 text-[14px] underline underline-offset-4"
+            @click="emit('page', 'sources')"
+        >
+            All sources
+        </button>
+    </div>
+</template>

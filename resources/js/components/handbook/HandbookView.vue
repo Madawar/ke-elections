@@ -22,7 +22,7 @@ import { SEAT_COLOURS } from '@/lib/map/theme';
 import InstallCard from './InstallCard.vue';
 import SourceList from './SourceList.vue';
 
-defineEmits<{ showTips: [] }>();
+defineEmits<{ showTips: []; sources: [] }>();
 
 // An installed app can stay open for days: read the date again whenever it is looked at.
 const today = ref(todayInKenya());
@@ -234,7 +234,10 @@ const papers = BALLOTS.map((b) => ({
             <h2 class="mb-2 text-[18px] leading-snug font-semibold">
                 About this app
             </h2>
-            <AboutApp @show-tips="$emit('showTips')" />
+            <AboutApp
+                @show-tips="$emit('showTips')"
+                @sources="$emit('sources')"
+            />
         </section>
     </div>
 </template>

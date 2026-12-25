@@ -2,16 +2,16 @@
 // The 2019 census for a county or for Kenya, drawn to be felt: who shares a square kilometre, and
 // who shares a home. One dot is one person.
 import { computed } from 'vue';
-import { formatAsOf } from '@/lib/export/format';
 import { type Place, dotPath, kenyaCensus } from '@/lib/numbers';
 import {
-    CENSUS_SOURCE,
     type StatsData,
     fmt,
     formatMeasure,
+    measureSourceParts,
     statValues,
 } from '@/lib/stats';
 import type { Unit, UnitIndex } from '@/lib/units';
+import SourceNote from '@/components/sources/SourceNote.vue';
 import PersonGlyph from './PersonGlyph.vue';
 
 const props = defineProps<{
@@ -71,9 +71,6 @@ const parts = (people: number) =>
     Array.from({ length: Math.ceil(people - 0.05) }, (_, i) =>
         Math.min(1, people - i),
     );
-const night = computed(() =>
-    formatAsOf(props.stats.census?.census_date ?? null),
-);
 /** The county of a constituency or a ward, whose own figures KNBS does not publish. */
 const parentCounty = computed(() =>
     props.place && props.place.level !== 'county'
@@ -174,11 +171,13 @@ const parentCounty = computed(() =>
                     >
                 </li>
             </ul>
-            <p class="mt-3 text-[12px] text-muted-ink">
-                Source: {{ CENSUS_SOURCE }}, census night {{ night }}. Kenya’s
-                people per square kilometre and per home are worked out from the
-                county figures.
-            </p>
+            <SourceNote
+                class="mt-3"
+                :parts="measureSourceParts(stats, 'population')"
+            >
+                Kenya’s people per square kilometre and per home are worked out
+                from the county figures.
+            </SourceNote>
         </template>
     </section>
 </template>

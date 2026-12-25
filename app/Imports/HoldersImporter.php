@@ -44,6 +44,9 @@ class HoldersImporter extends Importer
             $key = null;
 
             $seat = $this->checkSeat($line, $row['seat'], $report);
+            if ($seat === Seat::President) {
+                $report->error($line, 'seat: the President is not recorded as an office holder');
+            }
             $unit = $this->checkUnit($line, $seat, $row['unit_level'], $row['unit_code'], $row['unit_name_in_source'], $report);
 
             $name = $this->clean($row['holder_name']);

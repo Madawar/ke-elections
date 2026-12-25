@@ -24,10 +24,11 @@ import {
     type StatsData,
     formatMeasure,
     isStatKey,
-    measureSource,
+    measureSourceParts,
     measuresAt,
 } from '@/lib/stats';
 import type { Unit, UnitIndex } from '@/lib/units';
+import SourceNote from '@/components/sources/SourceNote.vue';
 import SelectField from './SelectField.vue';
 
 const props = defineProps<{
@@ -37,7 +38,12 @@ const props = defineProps<{
     /** What the map is showing, offered as a filter. */
     focus: { level: MapLevel; code: number } | null;
 }>();
-const emit = defineEmits<{ pick: [unit: Unit]; showOnMap: [stat: StatKey] }>();
+const emit = defineEmits<{
+    pick: [unit: Unit];
+    showOnMap: [stat: StatKey];
+    /** "All sources": the list of every dataset. */
+    sources: [];
+}>();
 
 const LEVELS: { key: MapLevel; label: string }[] = [
     { key: 'county', label: 'Counties' },
@@ -490,8 +496,19 @@ const hasFigures = computed(() => measures.value.length > 0);
             class="h-px"
             aria-hidden="true"
         />
-        <p v-if="hasFigures" class="pt-3 text-[12px] text-muted-ink">
-            {{ measureSource(stats, measure) }}
-        </p>
+        <template v-if="hasFigures">
+            <SourceNote
+                class="pt-3"
+                :parts="measureSourceParts(stats, measure)"
+            />
+            <button
+                type="button"
+                data-open-sources
+                class="min-h-11 text-[14px] underline underline-offset-4"
+                @click="emit('sources')"
+            >
+                All sources
+            </button>
+        </template>
     </div>
 </template>

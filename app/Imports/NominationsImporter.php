@@ -6,11 +6,14 @@ use App\Enums\NominationStatus;
 use App\Models\Nomination;
 
 /**
- * Party nominations for an election, and later their outcome (status elected/lost).
- * Natural key: election_year + seat + unit + candidate_name.
+ * Who is standing at an election, how far each has got and what proves it, up to the outcome
+ * (status elected/lost). Natural key: election_year + seat + unit + candidate_name.
+ * A file is the whole list for the election years in it: a row taken out is removed.
  */
 class NominationsImporter extends Importer
 {
+    use ReplacesAll;
+
     public function kind(): string
     {
         return 'nominations';
@@ -19,7 +22,12 @@ class NominationsImporter extends Importer
     public function requiredHeaders(): array
     {
         return ['election_year', 'seat', 'unit_level', 'unit_code', 'unit_name_in_source', 'candidate_name',
-            'party_abbrev', 'status', 'source_url', 'notes'];
+            'party_abbrev', 'status', 'status_on', 'source_url', 'source_ref', 'second_source_url', 'notes'];
+    }
+
+    protected function mayBeEmpty(): bool
+    {
+        return true;
     }
 
     protected function prepare(CsvFile $csv, ImportReport $report): array
@@ -45,17 +53,29 @@ class NominationsImporter extends Importer
                 $report->error($line, 'candidate_name: is required');
             }
 
-            [$partyOk, $partyId] = $this->checkParty($line, $row['party_abbrev'], $report);
-            if ($partyOk && $partyId === null && $seat?->isNominated()) {
-                $report->error($line, "party_abbrev: seat {$seat->value} is a party-list seat; it cannot go to an independent (IND)");
-            }
-
             $status = NominationStatus::tryFrom(strtolower($row['status']));
             if ($status === null) {
                 $report->error($line, "status: '{$row['status']}' is not one of ".implode(', ', NominationStatus::values()));
             }
 
+            // Someone may declare before naming a party. That is not the same as standing without one.
+            $unnamed = $row['party_abbrev'] === '' && $status === NominationStatus::Declared;
+            [$partyOk, $partyId] = $unnamed ? [true, null] : $this->checkParty($line, $row['party_abbrev'], $report);
+            if ($partyOk && $partyId === null && $seat?->isNominated()) {
+                $report->error($line, "party_abbrev: seat {$seat->value} is a party-list seat; it cannot go to an independent (IND)");
+            }
+
+            $statusOn = $this->checkDate($line, $row['status_on'], $report, 'status_on', true);
             $sourceUrl = $this->checkUrl($line, $row['source_url'], $report);
+            $sourceRef = $this->checkText($line, $row['source_ref'], $report, 'source_ref');
+            $second = $row['second_source_url'] === '' ? null
+                : $this->checkUrl($line, $row['second_source_url'], $report, 'second_source_url');
+            if ($status === NominationStatus::Declared && $second === null) {
+                $report->error($line, 'second_source_url: is required for a declared candidate (two independent reports)');
+            }
+            if ($second !== null && parse_url($second, PHP_URL_HOST) === parse_url((string) $sourceUrl, PHP_URL_HOST)) {
+                $report->error($line, 'second_source_url: is on the same site as source_url, so it is not independent');
+            }
 
             $key = null;
             if ($year !== null && $seat !== null && $unit !== null && $name !== '') {
@@ -83,14 +103,19 @@ class NominationsImporter extends Importer
                     'unit_code' => $unit[1],
                     'candidate_name' => $name,
                     'party_id' => $partyId,
+                    'party_unnamed' => $unnamed,
                     'status' => $status->value,
+                    'status_on' => $statusOn,
                     'source_url' => $sourceUrl,
+                    'source_ref' => $sourceRef,
+                    'second_source_url' => $second,
                     'notes' => $this->nullable($row['notes']),
                 ],
             ];
         }
 
         $this->checkOneWinner($prepared, $report);
+        $this->checkOnePerParty($prepared, $report);
 
         return $prepared;
     }
@@ -140,6 +165,28 @@ class NominationsImporter extends Importer
         }
     }
 
+    /**
+     * A party has at most one candidate for a seat once it has chosen (declared candidates may be
+     * several). Looks within the file, which holds an election's whole list.
+     *
+     * @param  list<array<string,mixed>>  $prepared
+     */
+    private function checkOnePerParty(array $prepared, ImportReport $report): void
+    {
+        $chosen = [];
+        foreach ($prepared as $p) {
+            $a = $p['attributes'];
+            if ($p['nominated_seat'] || $a['party_id'] === null || ! NominationStatus::from($a['status'])->isPartysChoice()) {
+                continue;
+            }
+            $key = "{$p['group']}|{$a['party_id']}";
+            if (isset($chosen[$key])) {
+                $report->error($p['line'], "party_abbrev: this party already has a candidate for the seat on line {$chosen[$key]}");
+            }
+            $chosen[$key] ??= $p['line'];
+        }
+    }
+
     /** @param  list<array<string,mixed>>  $prepared */
     protected function persist(array $prepared, ImportReport $report, ?int $batchId, bool $dryRun): void
     {
@@ -150,6 +197,8 @@ class NominationsImporter extends Importer
         foreach ($prepared as $p) {
             $this->upsert(Nomination::class, $existing->get($p['key']), $p['attributes'], $report, $batchId, $dryRun);
         }
+        $years = array_unique(array_map(fn (array $p) => $p['attributes']['election_year'], $prepared));
+        $this->removeMissing($existing->whereIn('election_year', $years), $prepared, $report, $batchId, $dryRun);
     }
 
     public static function key(int $year, string $seat, string $level, int $code, string $name): string

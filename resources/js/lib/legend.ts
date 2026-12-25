@@ -17,6 +17,7 @@ import {
     seatSources,
     type SeatsData,
 } from './seats';
+import type { Part } from './sources';
 
 export interface LegendRow {
     key: string;
@@ -62,6 +63,8 @@ export interface LegendModel {
     /** Some highlight is on (even one no row stands for). */
     filtered: boolean;
     note?: string;
+    /** The same note with its sources as links, when it has them. */
+    noteParts?: readonly Part[];
 }
 
 /**

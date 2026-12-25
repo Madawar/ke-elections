@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\Data\ElectionsController;
+use App\Http\Controllers\Data\NominationsController;
 use App\Http\Controllers\Data\SeatsController;
 use App\Http\Controllers\Data\StatsController;
 use Illuminate\Support\Facades\Route;
@@ -16,3 +18,11 @@ Route::get('/data/seats.json', SeatsController::class)
 Route::get('/data/stats.json', StatsController::class)
     ->middleware('cache.headers:public;max_age=300;etag')
     ->name('data.stats');
+
+Route::get('/data/elections.json', ElectionsController::class)
+    ->middleware('cache.headers:public;max_age=300;etag')
+    ->name('data.elections');
+
+Route::get('/data/nominations.json', NominationsController::class)
+    ->middleware('cache.headers:public;max_age=60;etag')
+    ->name('data.nominations');
