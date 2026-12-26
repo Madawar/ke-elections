@@ -398,8 +398,8 @@ function fitHeadline(
 }
 
 /**
- * The headline's last two lines broken where they are most even, when the last is a lone word
- * ("Where UDA holds the most MP" / "seats"): the same words, size and number of lines.
+ * A title's last two lines broken again when the last is a lone word ("Where UDA holds the most
+ * MP" / "seats"): the same words, size and number of lines.
  */
 export function balanced(lines: TextItem[], w: number): TextItem[] {
     if (
@@ -411,14 +411,21 @@ export function balanced(lines: TextItem[], w: number): TextItem[] {
     const [a, b] = lines.slice(-2);
     const words = `${a.text} ${b.text}`.split(' ');
     const width = (t: string) => textWidth(t, a.size, true);
+    // Two lines share their words evenly. In a longer text that would leave a short line in the
+    // middle, so there only one more word goes down to join the last.
+    const paragraph = lines.length > 2;
     let best: [string, string] | null = null;
-    for (let k = 1; k < words.length; k++) {
+    for (let k = 1; k < words.length - (paragraph ? 1 : 0); k++) {
         const pair: [string, string] = [
             words.slice(0, k).join(' '),
             words.slice(k).join(' '),
         ];
         if (pair.some((t) => width(t) > w)) continue;
-        if (!best || Math.max(...pair.map(width)) < Math.max(...best.map(width)))
+        if (
+            !best ||
+            paragraph ||
+            Math.max(...pair.map(width)) < Math.max(...best.map(width))
+        )
             best = pair;
     }
     if (!best) return lines;
