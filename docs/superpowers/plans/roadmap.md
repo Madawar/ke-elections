@@ -1,7 +1,7 @@
 # Roadmap and open decisions
 
-Last updated 2026-12-25, after v0.6.0 (the Elections section: 2027, past votes and alliances; the
-Sources page; data loaded by every deploy) and the party record, vacant seats and voter circles that follow it. This is the committed record of what comes next.
+Last updated 2026-12-26, when v0.7.0 (a record of every party, vacant seats, voters as circles, and the
+watch on official pages) was released. This is the committed record of what comes next.
 Local execution ledgers are gitignored and deleted when a feature finishes.
 
 ## Done on develop
@@ -62,14 +62,14 @@ Local execution ledgers are gitignored and deleted when a feature finishes.
     proof for them (`docs/research/nominations/sources_live.md`): no "leading", no projections, no
     winner before IEBC's declaring form.
 
-- **A record of every party** (after v0.6.0): officials, presidential candidates with their running
+- **A record of every party** (v0.7.0): officials, presidential candidates with their running
   mates, earlier elections, and disputes step by step, on each party's page. Research in
   `docs/research/parties`.
   - **To do as 2027 goes on:** recheck the officials, running mates and disputes with the nominations, and
     after every party conference or tribunal ruling. The Registrar publishes no list of officials.
     Changes of officials are gazetted for 7 days of objections, and no such notice could be read
     directly: if somebody can open them, use them as the source.
-- **Vacant seats and a watch on official pages** (after v0.6.0): `php artisan watch:sources`, every Monday
+- **Vacant seats and a watch on official pages** (v0.7.0): `php artisan watch:sources`, every Monday
   where the scheduler runs. What it cannot see (governors, wards, court rulings) and the dates to come
   back on are in `docs/research/monitor/README.md`.
   - **To do on 12 January 2027:** import Migwani's new MCA once the winner is gazetted.
