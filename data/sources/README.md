@@ -28,7 +28,7 @@ The national register of 22,120,458 also has 10,443 diaspora and 7,483 prison vo
 no ward; their PDFs are in `raw_stats/` for reference but are not imported.
 
 The December 2026 register files are made by `node scripts/data/extract-register-2026.mjs` from the
-text of two IEBC PDFs (`pdftotext -layout`; the PDFs are 14 MB, so only their text is kept here):
+text of two IEBC PDFs (`pdftotext -layout`, in `raw_stats/`; the PDFs themselves are in `iebc/`):
 
 | PDF | Published | SHA-256 |
 |---|---|---|
@@ -51,6 +51,24 @@ the research files, each with its own README on how it was made and checked: `do
 (presidential votes by county), `past-seats` (winners of 2013 and 2017), `alliances` and `nominations`.
 `elections/nominations_2027.csv`, `elections/presidential_tickets.csv` (running mates) and `parties/`
 (officials and disputes) are kept by hand; their rules are in `docs/data-import.md`.
+
+## Copies of IEBC's documents
+
+IEBC moves and removes files, so a copy of each document this project cites is kept in `iebc/` (older
+ones in `raw_mca/` and `raw_stats/`). `iebc/index.csv` lists all of them: the copy, the title, when it was
+published, where it came from, the day it was downloaded, and its size and SHA-256 as IEBC serves it.
+`pages` says `all` for a whole file, or which pages were kept, and `note` says why. Two kinds are left out:
+
+- **Anything that prints people's ID numbers, private phone numbers, emails or home addresses.** This
+  repository is public. The Gazette of 22 April 2022 (contestants of the 2022 primaries) is not kept at
+  all, and three other documents are kept without the pages concerned.
+- **Files over 10 MB:** three scans are only listed, and two long reports are kept as the pages used.
+
+To add one: download it, look through it for private details (`pdftotext -layout file.pdf - | less`), save it
+as `iebc/<date>-<what it is>.pdf`, and add its row. `tests/js/iebcFiles.test.ts` fails when a cited IEBC file is
+not in the list, or when a copy has changed. The copies are for reference: the app links to IEBC's own
+address, and `data:sync` does not read them. IEBC's terms for reusing its documents are not clear; they
+stay IEBC's.
 
 Known gaps:
 - Seven wards have no confirmed winner for 2013 (216, 596, 670, 705, 1276, 1296 and 1300), and other

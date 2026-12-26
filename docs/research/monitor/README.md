@@ -77,6 +77,7 @@ Once a month until March 2027, then once a week:
 3. After each by-election, wait for the "declaration of persons elected" notice, then end the old
    term in `data/sources/holders/` and add the new row. End a term on the day the seat fell vacant.
 4. Add a row to `changes.csv`, and correct the row in `holder_changes.csv` if it is about a seat.
+5. Keep a copy of any IEBC document you cite: see "Copies of IEBC's documents" in `data/sources/README.md`.
 
 Fixed dates to come back on: about 20 January 2027 (Migwani result), 10 February (end of the
 registration drive), 25 February (boundaries judgment), 16 April (names for the primaries), 26 April
