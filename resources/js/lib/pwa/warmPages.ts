@@ -49,6 +49,7 @@ export const DATA_FILES: readonly { cache: string; url: string }[] = [
     { cache: 'stats', url: '/data/stats.json' },
     { cache: 'elections', url: '/data/elections.json' },
     { cache: 'nominations', url: '/data/nominations.json' },
+    { cache: 'parties', url: '/data/parties.json' },
 ];
 
 export async function warmData(

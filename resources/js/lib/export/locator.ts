@@ -18,6 +18,7 @@ import {
     partyColours,
 } from '@/lib/seats';
 import { type Level, type Unit, type UnitIndex, seatsFor } from '@/lib/units';
+import { type Vacancy, awaitingResult, vacancyOf } from '@/lib/vacancy';
 import type { Box } from './layout';
 import { renderMapImage } from './renderMapImage';
 
@@ -32,6 +33,8 @@ export interface CardSeat {
         colour: string;
         sourceUrl: string;
     } | null;
+    /** Set when nobody holds the seat because the last term ended. */
+    vacancy?: Vacancy;
 }
 
 export const SEAT_SHORT: Record<SeatKey, string> = {
@@ -57,6 +60,7 @@ export function cardSeats(data: SeatsData, unit: Unit): CardSeat[] {
             (x) =>
                 x.seat === seat.key && x.level === unit.l && x.code === unit.c,
         );
+        const vacancy = h ? undefined : vacancyOf(data, seat.key, unit.c);
         return {
             key: seat.key,
             label: seat.label,
@@ -69,6 +73,7 @@ export function cardSeats(data: SeatsData, unit: Unit): CardSeat[] {
                       sourceUrl: h.source_url,
                   }
                 : null,
+            ...(vacancy ? { vacancy } : {}),
         };
     });
 }
@@ -122,8 +127,8 @@ export function mapLegend(
               unit)
             : unit;
     const colours = partyColours(data);
-    // Rows by what they stand for: a party abbreviation, "faded" (left out by the highlight) or
-    // "none" (no approved holder).
+    // Rows by what they stand for: a party abbreviation, "faded" (left out by the highlight),
+    // "vacant" or "none" (no approved holder).
     const counts = new Map<
         string,
         { label: string; colour: string | null; count: number }
@@ -134,15 +139,20 @@ export function mapLegend(
         );
         const colour = colouring.colours.get(code) ?? colouring.fallback;
         // A party left out by the "only these parties" filter is drawn faded: say so.
+        const vacancy = h ? undefined : vacancyOf(data, mode.seat, code);
         const key = !h?.party
-            ? 'none'
+            ? vacancy && !awaitingResult(vacancy)
+                ? 'vacant'
+                : 'none'
             : colour !== colours.get(h.party)
               ? 'faded'
               : h.party;
         const label =
             key === 'none'
                 ? 'No approved data'
-                : key === 'faded'
+                : key === 'vacant'
+                  ? 'Vacant'
+                  : key === 'faded'
                   ? 'Not selected'
                   : partyLabelShort(key);
         const row = counts.get(key) ?? { label, colour, count: 0 };
@@ -153,7 +163,7 @@ export function mapLegend(
         .map(([key, r]) => ({ key, ...r }))
         .sort(
             (a, b) =>
-                Number(a.key === 'none') - Number(b.key === 'none') ||
+                Number(unheld(a)) - Number(unheld(b)) ||
                 b.count - a.count ||
                 a.label.localeCompare(b.label),
         );
@@ -166,12 +176,12 @@ export function mapLegend(
     // Independent); only the parties without one fold into "Other parties", in the Other grey.
     const uncoloured = rows.filter(
         (r) =>
-            r.key !== 'none' &&
+            !unheld(r) &&
             r.key !== 'faded' &&
             !hasOwnColour(r.key, r.colour ?? OTHER),
     );
     const kept = rows.filter(
-        (r) => !uncoloured.includes(r) && r.key !== 'none',
+        (r) => !uncoloured.includes(r) && !unheld(r),
     );
     const other = uncoloured.reduce((n, r) => n + r.count, 0);
     return {
@@ -181,10 +191,13 @@ export function mapLegend(
             ...(other
                 ? [{ label: 'Other parties', colour: OTHER, count: other }]
                 : []),
-            ...rows.filter((r) => r.key === 'none').map(plain),
+            ...rows.filter(unheld).map(plain),
         ],
     };
 }
+
+/** The rows for seats nobody holds, which come last. */
+const unheld = (r: { key: string }) => r.key === 'none' || r.key === 'vacant';
 
 /** A party's name on the map legend: its abbreviation, or "Independent". */
 const partyLabelShort = (abbrev: string) =>

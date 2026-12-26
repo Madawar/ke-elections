@@ -3,10 +3,12 @@
 // with counts, a plain key without), and the source, "Show all" and "Share this view" under them.
 // In the MCA view with MP outlines it has two lists: "MPs (outline)" and "MCAs (fill)".
 import { computed, useId } from 'vue';
+import CircleKey from './CircleKey.vue';
 import LeadersStrip from './LeadersStrip.vue';
 import LegendRows from './LegendRows.vue';
 import type { LeaderRow } from '@/lib/leaders';
-import type { LegendRow } from '@/lib/legend';
+import type { LegendRow, LegendSize } from '@/lib/legend';
+import type { MapLevel } from '@/lib/map/levels';
 import type { Part } from '@/lib/sources';
 import SourceNote from '@/components/sources/SourceNote.vue';
 
@@ -37,6 +39,16 @@ const props = defineProps<{
     outline?: { title: string; rows: LegendRow[]; highlighted: string[] } | null;
     /** The heading of the rows when `outline` is given: "MCAs (fill)". */
     fillTitle?: string;
+    /** The map is drawn as circles sized by people: their key. */
+    circles?: {
+        sizes: LegendSize[];
+        scale: number;
+        what: string;
+        levels: readonly MapLevel[];
+        level: MapLevel;
+    } | null;
+    /** Offer "Size by registered voters" (a seat colouring); null: it means nothing here. */
+    sized?: boolean | null;
 }>();
 const emit = defineEmits<{
     /** A row was pressed: switch that party's highlight on or off. */
@@ -51,6 +63,10 @@ const emit = defineEmits<{
     party: [abbrev: string];
     /** A name in "Leaders here" was pressed: show that person in the panel. */
     leader: [row: LeaderRow];
+    /** "Size by registered voters" was switched. */
+    size: [on: boolean];
+    /** The circles should stand for these units. */
+    circleLevel: [level: MapLevel];
 }>();
 const open = defineModel<boolean>('open', { default: true });
 const uid = useId();
@@ -81,7 +97,22 @@ const sorted = computed(() =>
             :aria-expanded="open"
             @click="open = !open"
         >
-            <span v-if="!open" class="flex -space-x-0.5" aria-hidden="true">
+            <svg
+                v-if="!open && circles"
+                width="30"
+                height="16"
+                class="shrink-0 fill-muted-ink"
+                aria-hidden="true"
+            >
+                <circle cx="8" cy="8" r="7.5" />
+                <circle cx="21" cy="11" r="4.5" />
+                <circle cx="28" cy="13.5" r="2" />
+            </svg>
+            <span
+                v-if="!open && !circles"
+                class="flex -space-x-0.5"
+                aria-hidden="true"
+            >
                 <span
                     v-for="r in sorted.slice(0, 4)"
                     :key="r.key"
@@ -107,6 +138,34 @@ const sorted = computed(() =>
             </svg>
         </button>
         <div v-if="open" class="min-h-0 flex-1 overflow-y-auto px-3 pb-1">
+            <button
+                v-if="sized != null"
+                type="button"
+                role="switch"
+                :aria-checked="sized"
+                data-size-by-voters
+                class="flex min-h-11 w-full items-center justify-between gap-3 text-left text-[14px]"
+                @click="emit('size', !sized)"
+            >
+                Size by registered voters
+                <span
+                    class="flex h-6 w-10 shrink-0 items-center rounded-full border border-ink p-[3px]"
+                    :class="sized ? 'justify-end bg-ink' : ''"
+                    aria-hidden="true"
+                    ><span
+                        class="size-4 rounded-full"
+                        :class="sized ? 'bg-surface' : 'bg-ink'"
+                /></span>
+            </button>
+            <p v-if="sized" class="pb-1.5" data-size-note>
+                Colour is the party that holds the seat. Size is every
+                registered voter in the place, not votes for that party.
+            </p>
+            <CircleKey
+                v-if="circles"
+                v-bind="circles"
+                @level="(l) => emit('circleLevel', l)"
+            />
             <LeadersStrip
                 v-if="leaders?.length"
                 :rows="leaders"
@@ -157,7 +216,7 @@ const sorted = computed(() =>
                 </section>
             </template>
             <LegendRows
-                v-else
+                v-else-if="rows.length"
                 :rows="rows"
                 :highlighted="highlighted"
                 @toggle="(key) => emit('toggle', key)"

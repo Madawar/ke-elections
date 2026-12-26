@@ -102,6 +102,7 @@ describe('warmData', () => {
         expect(Object.keys(caches).sort()).toEqual([
             'elections',
             'nominations',
+            'parties',
             'seats',
             'stats',
         ]);

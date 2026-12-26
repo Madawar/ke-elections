@@ -1,6 +1,7 @@
 // A party's profile: what the party holds now, seat by seat, with the registration facts we have
 // and their sources. The counts come from the legend's own function (seatLegend, national) so a
 // profile always agrees with the legend, the seating charts and the cards.
+import type { InjectionKey } from 'vue';
 import { shareOf } from './legend';
 import { sourceLine, sourceParts } from './export/format';
 import type { SeatKey } from './map/colouring';
@@ -19,6 +20,11 @@ import {
 import type { UnitIndex } from './units';
 
 export type { PartyScope };
+export { partyPath };
+
+/** Opens a party's page from any link to it (components/PartyLink.vue). */
+export const OPEN_PARTY: InjectionKey<(abbrev: string) => void> =
+    Symbol('open party');
 
 export type PartySeat = Holder['seat'];
 
@@ -75,7 +81,11 @@ export interface PartyProfile {
      */
     coalition: string | null;
     /** Former abbreviations from renames, oldest first. */
-    formerNames: { abbrev: string; effectiveOn: string | null }[];
+    formerNames: {
+        abbrev: string;
+        name: string | null;
+        effectiveOn: string | null;
+    }[];
     /** The ORPP registration and where it comes from; null when the data has neither. */
     registration: {
         status: string;
@@ -161,11 +171,19 @@ const ROWS: { seat: PartySeat; label: string; mapSeat: SeatKey | null }[] = [
     { seat: 'nominated_senator', label: 'Nominated Senators', mapSeat: null },
 ];
 
-/** The party an address names (`uda`, `wdm-k`), in any case. Independents are not a party. */
+/**
+ * The party an address or a past result names (`uda`, `wdm-k`), in any case, by its abbreviation of
+ * today or one it had before a change of name. Independents are not a party.
+ */
 export function findParty(data: SeatsData, slug: string) {
     const key = slug.toLowerCase();
     if (key === INDEPENDENT.toLowerCase()) return undefined;
-    return data.parties.find((p) => p.abbrev.toLowerCase() === key);
+    return (
+        data.parties.find((p) => p.abbrev.toLowerCase() === key) ??
+        data.parties.find((p) =>
+            p.former_names?.some((f) => f.abbrev.toLowerCase() === key),
+        )
+    );
 }
 
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -251,6 +269,7 @@ export function partyProfile(
         coalition,
         formerNames: (party.former_names ?? []).map((f) => ({
             abbrev: f.abbrev,
+            name: f.name ?? null,
             effectiveOn: f.effective_on,
         })),
         registration: status

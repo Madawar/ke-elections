@@ -498,3 +498,34 @@ export function buildStatLegend(
         noteParts,
     };
 }
+
+/**
+ * The key of a figure view drawn as circles. Its rows are the circles' own (`sizes`), so there is
+ * no step to colour; the note says what a circle is and where the number comes from.
+ */
+export function buildCircleLegend(
+    stats: StatsData,
+    stat: StatKey,
+    level: MapLevel,
+    unitName: string | null,
+): LegendModel {
+    const year =
+        stat === 'population'
+            ? '2019 census'
+            : (stats.voters?.as_of.slice(0, 4) ?? '');
+    const noteParts: Part[] = [
+        `A circle twice the area is twice the ${stat === 'population' ? 'people' : 'voters'}, whatever land it covers. `,
+        ...measureSourceParts(stats, stat),
+    ];
+    return {
+        title: `${STAT_LABEL[stat]} ${BY[level]}, ${year}${unitName ? `: ${unitName}` : ''}`,
+        chipLabel: `${STAT_LABEL[stat]}, ${year}`,
+        rows: [],
+        members: {},
+        highlighted: [],
+        showing: [],
+        filtered: false,
+        note: partsText(noteParts),
+        noteParts,
+    };
+}

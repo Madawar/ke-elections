@@ -14,6 +14,7 @@ import {
     partyColours,
 } from './seats';
 import { type Unit, type UnitIndex, seatsFor } from './units';
+import { type Vacancy, awaitingResult, vacancyOf } from './vacancy';
 
 /** National seats are not in the data yet; their rows appear once a validated import adds them. */
 export type LeaderSeat = SeatKey | 'president' | 'deputy_president';
@@ -48,6 +49,8 @@ export interface LeaderRow {
     where: string;
     /** Null when the seat has no approved holder: nothing is invented. */
     holder: LeaderHolder | null;
+    /** Set when nobody holds the seat because the last term ended (lib/vacancy.ts words it). */
+    vacancy?: Vacancy;
 }
 
 const BASIS_LABEL: Record<string, string> = {
@@ -158,6 +161,8 @@ export function leadersFor(
             .filter((seat) => !omit.includes(seat))
             .map((seat): LeaderRow => {
                 const above = u.l === unit.l ? null : u.l;
+                const held = find(seat, u.l, u.c);
+                const vacancy = held ? undefined : vacancyOf(seats, seat, u.c);
                 return {
                     seat,
                     label: SEAT_LABEL[seat],
@@ -170,12 +175,8 @@ export function leadersFor(
                             : above === 'constituency'
                               ? `${u.n} constituency`
                               : '',
-                    holder: holderOf(
-                        seats,
-                        colours,
-                        names,
-                        find(seat, u.l, u.c),
-                    ),
+                    holder: holderOf(seats, colours, names, held),
+                    ...(vacancy ? { vacancy } : {}),
                 };
             }),
     );
@@ -200,6 +201,8 @@ export interface McaSummary {
     wards: number;
     /** How many of them have an approved MCA. */
     held: number;
+    /** How many of the others are vacant. */
+    vacant: number;
     /** Largest first, ties by abbreviation: by count or by code, never by preference. */
     parties: { key: string; label: string; colour: string; count: number }[];
     /** "MCAs (6): ODM 3, UDA 3" */
@@ -239,18 +242,35 @@ export function mcaSummary(
         (a, b) => b.count - a.count || a.key.localeCompare(b.key),
     );
     const held = rows.filter((r) => r.holder).length;
-    const parts = parties.map((p) => `${p.label} ${p.count}`);
-    if (held < wards.length)
-        parts.push(`no approved data yet ${wards.length - held}`);
+    const vacant = rows.filter(
+        (r) => r.vacancy && !awaitingResult(r.vacancy),
+    ).length;
+    const parts = mcaParts({ wards: wards.length, held, vacant, parties });
     return {
         wards: wards.length,
         held,
+        vacant,
         parties,
         text: `MCAs (${wards.length})${parts.length ? `: ${parts.join(', ')}` : ''}`,
         rows,
     };
 }
 
+/** "ODM 3", "UDA 2", "vacant 1", "no approved data yet 1": the wards of a constituency, all of them. */
+export function mcaParts({
+    wards,
+    held,
+    vacant,
+    parties,
+}: Pick<McaSummary, 'wards' | 'held' | 'vacant' | 'parties'>): string[] {
+    const unknown = wards - held - vacant;
+    return [
+        ...parties.map((p) => `${p.label} ${p.count}`),
+        ...(vacant ? [`vacant ${vacant}`] : []),
+        ...(unknown ? [`no approved data yet ${unknown}`] : []),
+    ];
+}
+
 /** The source links behind the rows, for a card's source line. */
 export const leaderSources = (rows: LeaderRow[]): string[] =>
-    rows.flatMap((r) => (r.holder ? [r.holder.sourceUrl] : []));
+    rows.flatMap((r) => r.holder?.sourceUrl ?? r.vacancy?.source_url ?? []);

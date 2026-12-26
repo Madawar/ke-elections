@@ -104,7 +104,7 @@ describe('partyProfile', () => {
             colour: '#e8c547',
             hasOwnColour: true,
             coalition: 'Kenya Kwanza',
-            formerNames: [{ abbrev: 'PDR', effectiveOn: null }],
+            formerNames: [{ abbrev: 'PDR', name: null, effectiveOn: null }],
             registration: {
                 status: 'Fully registered',
                 sourceUrl: 'https://orpp.or.ke/register.pdf',
@@ -114,7 +114,7 @@ describe('partyProfile', () => {
         });
         expect(partyProfile(PARTY_SEATS, 'WDM-K')).toMatchObject({
             path: '/party/wdm-k',
-            formerNames: [{ abbrev: 'WDM', effectiveOn: '2025-08-01' }],
+            formerNames: [{ abbrev: 'WDM', name: null, effectiveOn: '2025-08-01' }],
         });
     });
 

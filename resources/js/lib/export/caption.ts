@@ -5,6 +5,7 @@ import {
     ballotRows,
     ballotsHeadline,
     ballotsScopeLines,
+    emptySeat,
 } from './ballotsCard';
 import {
     FIVE_SEATS_HEADLINE,
@@ -39,6 +40,12 @@ import {
     votersNote,
     votersScope,
 } from './votersCard';
+import {
+    NO_HOLDER,
+    midSentence,
+    vacancyLine,
+    vacantCount,
+} from '@/lib/vacancy';
 
 export type CaptionPlatform = 'instagram' | 'x';
 
@@ -181,7 +188,7 @@ export function partyCaption(
 
 /**
  * The caption for a leaders card: the headline, each seat with its holder exactly as the data
- * spells the name and the party in brackets (or "no approved data yet"), a constituency's MCAs by
+ * spells the name and the party in brackets (or since when it is vacant, or "no approved data yet"), a constituency's MCAs by
  * party, the source with its date, the link and the tags. On X only the headline, source, link
  * and tags fit.
  */
@@ -194,7 +201,8 @@ export function leadersCaption(
     if (platform === 'x') return xCaption(card, url, headline);
     const lines = card.rows.map((r) => {
         const seat = `${r.title}${r.where ? ` (${r.where})` : ''}`;
-        if (!r.holder) return `${seat}: no approved data yet`;
+        if (!r.holder)
+            return `${seat}: ${midSentence(r.vacancy ? vacancyLine(r.vacancy) : NO_HOLDER)}`;
         return `${seat}: ${r.holder.name}${r.holder.partyLabel ? ` (${r.holder.partyLabel})` : ''}`;
     });
     if (card.mcas) lines.push(mcaMixLabel(card));
@@ -305,7 +313,8 @@ export function ballotsCaption(
     if (platform === 'x') return xCaption(card, url, headline);
     const lines = ballotRows(card).map((r) => {
         const seat = `${r.label} (${r.place})`;
-        if (r.name === null) return `${seat}: no approved data yet.`;
+        if (r.name === null)
+            return `${seat}: ${midSentence(emptySeat(r)).replace(/\.$/, '')}.`;
         return `${seat}: ${r.name}${r.party ? ` (${r.party.line})` : ''}.${r.since ? ` ${r.since}.` : ''}`;
     });
     return [
@@ -328,11 +337,13 @@ export function ballotsCaption(
 function fiveSeatsKeyLine(card: FiveSeatsCardView): string {
     const parties = card.key.filter((k) => k.key !== 'none').map((k) => k.label);
     const n = card.folded.length;
+    const unknown = card.vacant - card.known;
     return [
         `Party colours, in order of seats held across all five: ${parties.join(', ')}.`,
         n ? `The ${n.toLocaleString('en-GB')} with the fewest are drawn as Other parties.` : '',
-        card.vacant
-            ? `No approved holder yet for ${card.vacant.toLocaleString('en-GB')} ${card.vacant === 1 ? 'seat' : 'seats'}.`
+        vacantCount(card.known),
+        unknown
+            ? `No approved holder yet for ${unknown.toLocaleString('en-GB')} ${unknown === 1 ? 'seat' : 'seats'}.`
             : '',
     ]
         .filter(Boolean)

@@ -4,6 +4,7 @@ import ElectionsView from '@/components/elections/ElectionsView.vue';
 import type { MapLevel } from '@/lib/map/levels';
 import { EMPTY_SEATS } from '@/lib/seats';
 import { ELECTIONS, NOMINATIONS, PARTIES } from '../fixtures/elections';
+import { RECORDS } from '../fixtures/parties';
 import { realIndex as index } from '../fixtures/register';
 
 type Page = 'elections' | 'votes' | 'alliances';
@@ -38,9 +39,14 @@ afterEach(() => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
 });
-async function open(page: Page, at: [MapLevel, number] | null = null) {
+async function open(
+    page: Page,
+    at: [MapLevel, number] | null = null,
+    more: { records?: typeof RECORDS; follow?: string } = {},
+) {
     const w = mount(ElectionsView, {
         props: {
+            ...more,
             page,
             index,
             seats: { ...EMPTY_SEATS, parties: PARTIES },
@@ -122,6 +128,17 @@ describe('the 2027 page', () => {
         await w.get('[data-president-list]').trigger('click');
         expect(w.get('[data-race="president"]').findAll('li')).toHaveLength(4);
     });
+    it('names a running mate only where somebody has, with the source', async () => {
+        const list = (
+            await open('elections', null, { records: RECORDS })
+        ).get('[data-race="president"]');
+        expect(list.findAll('[data-running-mate]')).toHaveLength(1);
+        expect(words(list)).toContain(
+            'Running mate: Sample Atieno, named by the party on 2 December 2026.',
+        );
+        // Without the records the list is whole all the same.
+        expect((await open('elections')).find('[data-running-mate]').exists()).toBe(false);
+    });
     it('shows how earlier nominations went', async () => {
         const text = words(
             (await open('elections')).get('[data-chart="past-nominations"]'),
@@ -145,14 +162,21 @@ describe('past votes', () => {
         expect(text).toContain('annulled this result');
         expect(w.findAll('[data-share-map]')).toHaveLength(2);
     });
+    it('shows who stood beside each candidate, once that has loaded', async () => {
+        const w = await open('votes', null, { records: RECORDS });
+        await w.get('[data-election="2017-08-08"]').trigger('click');
+        const [one, two] = w.findAll('[data-candidate]');
+        expect(words(one)).toContain('with Sample Mate');
+        expect(two.find('[data-with]').exists()).toBe(false);
+    });
     it('goes to a county from a map, and shows who won its seats', async () => {
         const w = await open('votes');
         expect(w.find('[data-chart="seat-history"]').exists()).toBe(false);
         await w.setProps({ unit: index.get('constituency', 1)! });
         expect(words(w)).toContain('These are the whole county’s votes.');
         const mp = words(w.get('[data-history="mp"]'));
-        expect(mp).toContain('2013Sample AAA 1 AAA');
-        expect(mp).toContain('2017Sample DDD 1 DDD');
+        expect(mp).toContain('2013Sample AAA 1AAA');
+        expect(mp).toContain('2017Sample DDD 1DDD');
         // Its own seat first, then its county's in the order of the ballot papers.
         expect(
             w
@@ -163,6 +187,12 @@ describe('past votes', () => {
 });
 
 describe('party alliances', () => {
+    it('opens on the party it was asked for, if the page has it', async () => {
+        const w = await open('alliances', null, { follow: 'AAA' });
+        expect(words(w.get('[data-story]'))).toContain('Sample Party A');
+        const none = await open('alliances', null, { follow: 'NOPE' });
+        expect(none.find('[data-story]').exists()).toBe(false);
+    });
     it('groups the parties, and tells one party’s story when it is picked', async () => {
         const w = await open('alliances');
         expect(w.find('[data-story]').exists()).toBe(false);

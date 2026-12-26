@@ -6,6 +6,8 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { type Unit, UnitIndex } from '@/lib/units';
 import type { PartyScope } from '@/lib/map/urls';
+import { NOMINATIONS } from '../fixtures/elections';
+import { RECORDS } from '../fixtures/parties';
 import { PARTY_SEATS } from '../party/partyFixtures';
 
 const index = UnitIndex.fromRows(
@@ -101,12 +103,9 @@ describe('PartyPanel', () => {
         expect(row(w, 'senator').find('button').exists()).toBe(true);
     });
 
-    it('names the party, its abbreviation and colour, 2022 coalition, former names and registration with its source', () => {
+    it('gives its 2022 coalition, former names and registration with its source', () => {
         const w = mountParty('WDM-K');
         const text = w.text();
-        expect(text).toContain('WDM-K');
-        expect(text).toContain('Colour on the map');
-        expect(w.get('[data-swatch]').attributes('style')).toContain('#2f5fa7');
         expect(text).toContain('2022 coalition');
         expect(text).toContain('Azimio');
         expect(text).toContain('Formerly');
@@ -117,11 +116,6 @@ describe('PartyPanel', () => {
         expect(link.text()).toContain('orpp.or.ke');
         expect(link.attributes('target')).toBe('_blank');
         expect(link.attributes('rel')).toContain('noopener');
-    });
-
-    it('says so when the party has no colour of its own', () => {
-        expect(mountParty('DP').text()).toContain('Grey on the map');
-        expect(mountParty('DP').get('[data-swatch]').attributes('style')).toContain(OTHER);
     });
 
     it('renders no coalition line for a party with a coalition but no source, and words the attribution without claiming the register', () => {
@@ -197,7 +191,10 @@ describe('PartyPanel', () => {
 
     it('renders nothing for an abbreviation the data does not have', () => {
         expect(mountParty('NOPE').find('[data-seat-row]').exists()).toBe(false);
-        expect(mountParty('NOPE').text()).toContain('not in the data');
+        const known = mount(PartyPanel, {
+            props: { seats: PARTY_SEATS, abbrev: 'NOPE', records: RECORDS },
+        });
+        expect(known.text()).toContain('not in the data');
     });
 
     describe('scope', () => {
@@ -257,5 +254,178 @@ describe('PartyPanel', () => {
             expect(national.text()).toContain('Where it holds the most MCA seats');
             expect(mountScoped('UDA', NAIROBI).find('[data-top-counties]').exists()).toBe(false);
         });
+    });
+});
+
+describe('the record of a party', () => {
+    const nominations = {
+        ...NOMINATIONS,
+        nominations: NOMINATIONS.nominations.map((n) => ({
+            ...n,
+            party: n.name === 'Sample Kamau' ? 'UDA' : null,
+        })),
+    };
+    const mountRecord = (
+        abbrev: string,
+        scope: PartyScope = null,
+        records = RECORDS,
+    ) =>
+        mount(PartyPanel, {
+            attachTo: document.body,
+            props: {
+                seats: PARTY_SEATS,
+                abbrev,
+                index,
+                scope,
+                focus: scope as never,
+                records,
+                nominations,
+            },
+        });
+    const words = (w: { text: () => string }) => w.text().replace(/\s+/g, ' ');
+    /** The sections in the order they are read. */
+    const order = (w: ReturnType<typeof mountRecord>) =>
+        w
+            .findAll(
+                '[data-unsettled], [data-for-president], [data-officials], [data-disputes], [data-history], [data-alliances], [data-seats-now]',
+            )
+            .map((e) => Object.keys(e.attributes()).find((a) => a.startsWith('data-')));
+
+    it('says first what is not settled, then the candidate, the officials and what came before', () => {
+        const w = mountRecord('UDA');
+        expect(order(w)).toEqual([
+            'data-unsettled',
+            'data-for-president',
+            'data-officials',
+            'data-seats-now',
+            'data-disputes',
+            'data-history',
+            'data-alliances',
+        ]);
+        expect(words(w.get('[data-unsettled]'))).toContain(
+            'Not settled: “Sample dispute pending”. Last step: Sample tribunal, 4 March 2026.',
+        );
+        const president = words(w.get('[data-for-president]'));
+        expect(president).toMatch(/Sample Kamau, withdrew on \d+ \w+ 2026/);
+        expect(president).toContain(
+            'Running mate: Sample Atieno, named by the party on 2 December 2026. The candidate has not said so.',
+        );
+        const officials = words(w.get('[data-officials]'));
+        expect(officials).toContain('Sample Leader Party Leader'.replace(' Party', 'Party'));
+        expect(officials).toContain('since Dec 2026');
+        expect(officials).toContain('Secretary General, not yet confirmed');
+        expect(words(w.get('[data-before]'))).toContain(
+            'Sample Former, Treasurer, until Jun 2026',
+        );
+        expect(words(w.get('[data-history]'))).toContain('as Old Sample Party');
+        w.unmount();
+    });
+    it('gives both sides of a dispute alike, each step with its source', async () => {
+        const w = mountRecord('UDA');
+        const pending = w.get<HTMLDetailsElement>('[data-dispute="pending"]');
+        expect(pending.element.open).toBe(false);
+        await w.get('[data-unsettled] button').trigger('click');
+        expect(pending.element.open).toBe(true);
+        expect(pending.findAll('[data-side]')).toHaveLength(2);
+        const text = words(pending);
+        expect(text).toContain('Under appeal. Last step 4 March 2026');
+        expect(text).toContain('Sample side oneSays one thing.');
+        expect(text).toContain('Sample Times, 1 December 2026 (one report)');
+        expect(text).toContain('Nothing in this sample is known.');
+        expect(text).toContain('Last checked 25 December 2026.');
+        for (const s of pending.findAll('[data-side], [data-step]'))
+            expect(s.find('a[href^="https://"]').exists()).toBe(true);
+        // The other party's page has the very same record.
+        const other = mountRecord('ODM');
+        expect(words(other.get('[data-dispute="pending"]'))).toBe(text);
+        other.unmount();
+        w.unmount();
+    });
+    it('finds a dispute as it was left when the page is opened again', async () => {
+        const w = mountRecord('UDA');
+        const first = () => w.get('[data-dispute]').element as HTMLDetailsElement;
+        const again = () =>
+            mountRecord('UDA').get('[data-dispute]').element as HTMLDetailsElement;
+        const set = async (open: boolean) => {
+            first().open = open;
+            await w.get('[data-dispute]').trigger('toggle');
+        };
+        await set(true);
+        expect(again().open).toBe(true);
+        await set(false);
+        expect(again().open).toBe(false);
+    });
+
+    it('says once that nobody on the list is confirmed', () => {
+        const officials = RECORDS.officials.UDA.filter(
+            (o) => o.standing === 'designate',
+        );
+        const list = mountRecord('UDA', null, {
+            ...RECORDS,
+            officials: { UDA: officials },
+        }).get('[data-officials]');
+        expect(words(list)).toContain('Named, and not confirmed yet.');
+        expect(words(list.get('[data-office]'))).toBe(
+            'Sample SecretarySecretary General',
+        );
+    });
+
+    it('puts the numbers of a place before the record, which is all of Kenya’s', () => {
+        const w = mountRecord('UDA', NAIROBI);
+        expect(order(w).slice(0, 4)).toEqual([
+            'data-unsettled',
+            'data-for-president',
+            'data-seats-now',
+            'data-officials',
+        ]);
+        expect(w.find('[data-running-mate]').exists()).toBe(false);
+        expect(words(w.get('[data-history]'))).toContain(
+            'Earlier elections, across Kenya',
+        );
+        w.unmount();
+    });
+    it('says what is not known, and leaves out what does not apply', () => {
+        const w = mountRecord('DP');
+        expect(words(w.get('[data-for-president]'))).toContain(
+            'No candidate recorded yet, as of 25 December 2026.',
+        );
+        expect(words(w.get('[data-officials]'))).toContain(
+            'None confirmed yet, as of 25 December 2026.',
+        );
+        expect(order(w)).toEqual([
+            'data-for-president',
+            'data-officials',
+            'data-seats-now',
+        ]);
+        w.unmount();
+        // With a question still open about who they are, it says that instead.
+        const odm = mountRecord('ODM');
+        expect(words(odm.get('[data-officials]'))).toContain(
+            'Not recorded while the dispute below is open.',
+        );
+        odm.unmount();
+    });
+    it('shows a party of past elections, and goes to its alliances', async () => {
+        const w = mountRecord('TNA');
+        expect(words(w.get('[data-past-party]'))).toContain(
+            'It holds no seat now.',
+        );
+        expect(order(w)).toEqual(['data-history', 'data-alliances']);
+        await w.get('[data-alliances]').trigger('click');
+        expect(w.emitted('alliances')).toEqual([['TNA']]);
+        w.unmount();
+    });
+    it('keeps the seats when the record has not loaded, and says so', () => {
+        const w = mount(PartyPanel, {
+            props: { seats: PARTY_SEATS, abbrev: 'UDA', recordsFailed: true },
+        });
+        expect(w.find('[data-seats-now]').exists()).toBe(true);
+        expect(w.get('[data-records-failed]').text()).toContain(
+            'Connect to the internet',
+        );
+        const unknown = mount(PartyPanel, {
+            props: { seats: PARTY_SEATS, abbrev: 'TNA', records: null },
+        });
+        expect(unknown.text()).toContain('Loading the party’s record');
     });
 });

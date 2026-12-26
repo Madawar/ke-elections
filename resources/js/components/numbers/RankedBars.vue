@@ -152,7 +152,7 @@ const heading = computed(() => {
                 class="min-h-11 text-[14px] underline underline-offset-4"
                 @click="emit('showOnMap', measure as StatKey)"
             >
-                Colour the map by this
+                Show on the map
             </button>
         </div>
         <SourceNote :parts="measureSourceParts(stats, measure)" />

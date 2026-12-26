@@ -173,6 +173,7 @@ describe('deep links', () => {
         expect(parseViewQuery('?seat=mca&parties=ind', VIEW_SEATS)).toEqual({
             seat: 'mca',
             parties: ['IND'],
+            sized: false,
         });
     });
 });

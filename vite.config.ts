@@ -227,6 +227,18 @@ export default defineConfig({
                         },
                     },
                     {
+                        // Party officials and disputes: the newest whenever there is a connection.
+                        urlPattern: ({ url }) =>
+                            url.pathname === '/data/parties.json',
+                        handler: 'NetworkFirst',
+                        options: {
+                            cacheName: 'parties',
+                            networkTimeoutSeconds: 3,
+                            expiration: { maxEntries: 2 },
+                            cacheableResponse: { statuses: [200] },
+                        },
+                    },
+                    {
                         // Past elections change only when a correction is imported.
                         urlPattern: ({ url }) =>
                             url.pathname === '/data/elections.json',

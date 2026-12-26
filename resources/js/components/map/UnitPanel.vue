@@ -23,6 +23,12 @@ import type { StatsData } from '@/lib/stats';
 import UnitFigures from './UnitFigures.vue';
 import { SEAT_COLOURS } from '@/lib/map/theme';
 import type { Unit, UnitIndex } from '@/lib/units';
+import {
+    NO_HOLDER,
+    midSentence,
+    vacancyLine,
+    vacancyShort,
+} from '@/lib/vacancy';
 
 const props = defineProps<{
     unit: Unit;
@@ -110,6 +116,10 @@ watch(
     () => props.unit,
     () => (wardsOpen.value = false),
 );
+/** What the list of wards says where there is no MCA to name. */
+const empty = (row: LeaderRow) =>
+    row.vacancy ? vacancyShort(row.vacancy) : NO_HOLDER;
+const wardSource = (row: LeaderRow) => leaderSources([row])[0];
 const wardOf = (row: LeaderRow) => props.index.get('ward', row.unit.code);
 const seatList = ref<HTMLElement | null>(null);
 let stopWaiting: (() => void) | null = null;
@@ -258,8 +268,25 @@ const sourceHost = (url: string) => {
                                 >
                             </p>
                         </template>
+                        <template v-else-if="row.vacancy">
+                            <p class="text-[15px]">
+                                {{ vacancyLine(row.vacancy) }}
+                            </p>
+                            <p
+                                v-if="row.vacancy.source_url"
+                                class="flex text-[13px] pointer-coarse:-my-3"
+                            >
+                                <a
+                                    :href="row.vacancy.source_url"
+                                    target="_blank"
+                                    rel="noopener"
+                                    class="inline-flex items-center text-muted-ink underline underline-offset-2 pointer-coarse:min-h-11"
+                                    >{{ sourceHost(row.vacancy.source_url) }}</a
+                                >
+                            </p>
+                        </template>
                         <p v-else class="text-[15px] text-muted-ink">
-                            No approved data yet
+                            {{ NO_HOLDER }}
                         </p>
                     </div>
                 </li>
@@ -311,14 +338,14 @@ const sourceHost = (url: string) => {
                                     :aria-label="
                                         ward.holder
                                             ? `${ward.holder.name}, MCA: show ${ward.unit.name} ward`
-                                            : `Show ${ward.unit.name} ward: no approved data yet`
+                                            : `Show ${ward.unit.name} ward: ${midSentence(empty(ward))}`
                                     "
                                     @click="emit('go', wardOf(ward)!)"
                                 >
                                     {{
                                         ward.holder
                                             ? ward.holder.name
-                                            : 'No approved data yet'
+                                            : empty(ward)
                                     }}
                                 </button>
                                 <span
@@ -334,12 +361,12 @@ const sourceHost = (url: string) => {
                                     />{{ ward.holder.partyLabel }}
                                 </span>
                                 <a
-                                    v-if="ward.holder"
-                                    :href="ward.holder.sourceUrl"
+                                    v-if="wardSource(ward)"
+                                    :href="wardSource(ward)"
                                     target="_blank"
                                     rel="noopener"
                                     class="inline-flex items-center text-[13px] text-muted-ink underline underline-offset-2 pointer-coarse:min-h-11"
-                                    >{{ sourceHost(ward.holder.sourceUrl) }}</a
+                                    >{{ sourceHost(wardSource(ward)!) }}</a
                                 >
                             </li>
                         </ul>

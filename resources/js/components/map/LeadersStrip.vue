@@ -4,6 +4,7 @@
 // the choice is remembered per viewer; it starts open on desktop and as one line on a phone.
 import { ref } from 'vue';
 import { type LeaderRow, leaderColour } from '@/lib/leaders';
+import { NO_HOLDER, vacancyShort } from '@/lib/vacancy';
 
 defineProps<{ rows: LeaderRow[] }>();
 const emit = defineEmits<{
@@ -103,9 +104,9 @@ function toggle() {
                         />{{ row.holder.partyLabel }}
                     </span>
                 </template>
-                <span v-else class="flex-1 py-1 text-muted-ink"
-                    >No approved data yet</span
-                >
+                <span v-else class="flex-1 py-1 text-muted-ink">{{
+                    row.vacancy ? vacancyShort(row.vacancy) : NO_HOLDER
+                }}</span>
             </li>
         </ol>
     </section>

@@ -8,7 +8,7 @@ could not be confirmed is marked `confidence` medium or low with a note.
 |---|---|---|
 | `parties.csv` | Every party that won a seat in 2022 or since, with 2022 coalition, renames and ORPP colour text | ORPP register of fully registered parties (October 2026), ORPP coalition notices, Kenya Gazette |
 | `holders/national_assembly.csv` | 290 MPs, 47 Woman Reps and 12 nominated MPs, elected 2022, with every by-election and change since | IEBC gazette notices 9950/9951, 10533–10535, 10537, 10710, 10083 and by-election declarations; cross-checked against parliament.go.ke member lists (Oct 2022 and 12 Aug 2026) |
-| `holders/mca.csv` | 1,450 MCAs elected 2022 (including the 29 Aug and 8 Dec 2022 postponed polls) and 23 ward by-elections since | IEBC gazette notices in `raw_mca/` (GN 9956 with corrigenda 10534 and 10711, 10535, 15569, 143, 15732, 17611 with corrigenda 17612 and 17614, 3105, 7394); printed code errors fixed by ward name within the constituency and noted per row |
+| `holders/mca.csv` | 1,450 MCAs elected 2022 (including the 29 Aug and 8 Dec 2022 postponed polls) and 23 ward by-elections since. Migwani (338) has been vacant since 6 August 2026: `by_election_on` and `vacancy_source_url` say what comes next | IEBC gazette notices in `raw_mca/` (GN 9956 with corrigenda 10534 and 10711, 10535, 15569, 143, 15732, 17611 with corrigenda 17612 and 17614, 3105, 7394); printed code errors fixed by ward name within the constituency and noted per row |
 | `stats/census_2019_county.csv` | KNBS 2019 census per county: population by sex, households, average household size, land area, density (census night 24/25 Aug 2019) | KNBS, 2019 Kenya Population and Housing Census Volume I (Nov 2019), Tables 2.2, 2.3 and 2.4; PDF in `raw_stats/` |
 | `stats/registered_voters_2022_ward.csv` | IEBC register of voters for the 2022 general election, per ward (22,102,532 voters in 1,450 wards) | IEBC, registered voters per county assembly ward, constituency and county (PDFs produced 23 Jun 2022, in `raw_stats/`) |
 | `stats/registered_voters_2026_ward.csv` | IEBC interim register as at 8 Dec 2026, per ward, by sex and age band (18 to 35; 36 and over): 25,425,975 voters in 1,450 wards | IEBC, voter registration statistics by county assembly ward (PDF published 17 Dec 2026); its text is in `raw_stats/iebc-2026-12-08-register-by-ward.txt` |
@@ -49,7 +49,8 @@ about this register:
 Past elections and alliances (`elections/`) are written by `node scripts/data/build-elections.mjs` from
 the research files, each with its own README on how it was made and checked: `docs/research/past-results`
 (presidential votes by county), `past-seats` (winners of 2013 and 2017), `alliances` and `nominations`.
-`elections/nominations_2027.csv` is kept by hand; its rules are in `docs/data-import.md`.
+`elections/nominations_2027.csv`, `elections/presidential_tickets.csv` (running mates) and `parties/`
+(officials and disputes) are kept by hand; their rules are in `docs/data-import.md`.
 
 Known gaps:
 - Seven wards have no confirmed winner for 2013 (216, 596, 670, 705, 1276, 1296 and 1300), and other
@@ -62,6 +63,10 @@ Known gaps:
   the party's old name, The Equitable Party (TEP).
 - MCA by-elections between January 2023 and October 2025 may be missing: the IEBC gazette list shows none in that period.
 - For a by-election, the previous holder's `ended_on` is the by-election date (an upper bound), since the gazettes don't give the vacancy date.
+  Two rows differ: Migwani (338) ends on the day the Speaker declared the seat vacant (GN 15266), and West Kabras (1002)
+  on 27 November 2025, when its MCA was elected MP for Malava; no source states the exact day he left the ward.
+- After the Migwani by-election of 12 January 2027, add the winner's row from the declaration in the Gazette. Until
+  then the app says the by-election was held and its result is not recorded yet.
 - One nominated MP seat (ANC) is vacant pending a court case over ANC's dissolution.
 - Wiper is keyed `WDM-K` (its 2022 name); it is now Wiper Patriotic Front (WPF).
 - Party display colours (`party_colours.csv`) are defaults for the ten parties with the most

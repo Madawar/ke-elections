@@ -1,4 +1,5 @@
 import type { ExpressionSpecification } from 'maplibre-gl';
+import type { Circles } from './circles';
 import type { MapLevel } from './levels';
 import type { StatKey } from '../stats';
 import { PROVINCE_TINTS } from './theme';
@@ -54,6 +55,8 @@ export interface Colouring {
     outline?: OutlineColouring;
     /** MCA view: the second line of a ward's label, "<MCA name> (<ABBREV>)", by ward code. */
     names?: Map<number, string>;
+    /** Draw this as circles sized by people, over plain land, instead of filling the areas. */
+    circles?: Circles;
 }
 
 /** The MP outlines drawn over the MCA ward fills. */

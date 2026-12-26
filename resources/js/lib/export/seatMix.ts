@@ -13,6 +13,7 @@ import {
     partyColours,
 } from '@/lib/seats';
 import type { Level, UnitIndex } from '@/lib/units';
+import { type Vacancy, vacancyOf } from '@/lib/vacancy';
 
 /** Parties under this share of the bar fold into "Other parties" (Independents never do). */
 export const MIX_MIN_SHARE = 0.03;
@@ -56,6 +57,8 @@ export type MixRow =
               key: string;
               colour: string;
           } | null;
+          /** Set when nobody holds the seat because the last term ended. */
+          vacancy?: Vacancy;
       };
 
 export interface SeatMix {
@@ -180,6 +183,7 @@ function mixRows(
             rowWord: WORD[seatLevel],
             rows: children.map((u) => {
                 const h = holderOf(u.c);
+                const vacancy = h ? undefined : vacancyOf(seats, seat, u.c);
                 return {
                     kind: 'holder' as const,
                     code: u.c,
@@ -195,6 +199,7 @@ function mixRows(
                               colour: colours.get(h.party) ?? OTHER,
                           }
                         : null,
+                    ...(vacancy ? { vacancy } : {}),
                 };
             }),
         };

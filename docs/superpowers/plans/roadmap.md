@@ -1,7 +1,7 @@
 # Roadmap and open decisions
 
-Last updated 2026-12-25, when v0.6.0 (the Elections section: 2027, past votes and alliances; the
-Sources page; data loaded by every deploy) was released. This is the committed record of what comes next.
+Last updated 2026-12-25, after v0.6.0 (the Elections section: 2027, past votes and alliances; the
+Sources page; data loaded by every deploy) and the party record, vacant seats and voter circles that follow it. This is the committed record of what comes next.
 Local execution ledgers are gitignored and deleted when a feature finishes.
 
 ## Done on develop
@@ -61,6 +61,18 @@ Local execution ledgers are gitignored and deleted when a feature finishes.
   - **Before August 2027:** results as they come in, form by form. The research recommends a ladder of
     proof for them (`docs/research/nominations/sources_live.md`): no "leading", no projections, no
     winner before IEBC's declaring form.
+
+- **A record of every party** (after v0.6.0): officials, presidential candidates with their running
+  mates, earlier elections, and disputes step by step, on each party's page. Research in
+  `docs/research/parties`.
+  - **To do as 2027 goes on:** recheck the officials, running mates and disputes with the nominations, and
+    after every party conference or tribunal ruling. The Registrar publishes no list of officials.
+    Changes of officials are gazetted for 7 days of objections, and no such notice could be read
+    directly: if somebody can open them, use them as the source.
+- **Vacant seats and a watch on official pages** (after v0.6.0): `php artisan watch:sources`, every Monday
+  where the scheduler runs. What it cannot see (governors, wards, court rulings) and the dates to come
+  back on are in `docs/research/monitor/README.md`.
+  - **To do on 12 January 2027:** import Migwani's new MCA once the winner is gazetted.
 
 ## Queue, in order (owner priorities as of 2026-11-27)
 1. **All eight share formats.** The owner said, 2026-11-27: "I loved all."
@@ -197,8 +209,8 @@ Local execution ledgers are gitignored and deleted when a feature finishes.
    - Signed-in public users can follow places and people and suggest corrections, which go to a
      verifier queue.
    - Sanctum later, if a mobile API is needed. Passport isn't needed.
-10. **Party and candidate pages** when 2027 nominations open. See the spec section "Party pages,
-    candidate pages and nominations". Look at Kiongozi Online first.
+10. **Candidate pages** when 2027 nominations open (party pages are done). See the spec section "Party
+    pages, candidate pages and nominations". Look at Kiongozi Online first.
 11. **Optional:** one-tap coalition buttons (Kenya Kwanza, Azimio) in the party highlight.
 
 ## Owner answers (2026-11-26)
@@ -230,10 +242,8 @@ Local execution ledgers are gitignored and deleted when a feature finishes.
 ## Data fixes found by the by-election research
 - **Mathira MP's name:** our data has "Eric Mwangi Kahugu", but Parliament's list has "Meangi". Check
   the gazette before changing it. (`docs/research/by-elections/`)
-- **Migwani ward 338** is shown as held but has been **vacant since 6 Aug 2026** (GN 15266). Its
-  17 Nov poll was suspended by a court, and no new date has been gazetted.
-- **David Ndakwa overlaps two seats:** Malava MP from 2025-11-27 and West Kabras MCA until
-  2026-02-26. Fix the end date.
+- Done: Migwani ward 338 is vacant (GN 15266, by-election on 12 Jan 2027, GN 18639 to 18642), and David
+  Ndakwa's term in West Kabras ends when they were elected MP for Malava.
 - **Outgoing holders' `ended_on` equals the poll date,** which hides the vacancy. Use the real
   vacancy dates, for example Porro 28 Dec 2025 and Endo 27 Jan 2026, plus an "upper bound" flag.
 - **GN 11216 and GN 15266** are missing from `data/sources/raw_mca/sources.csv`. The Elgeyo

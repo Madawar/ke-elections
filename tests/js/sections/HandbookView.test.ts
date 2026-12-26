@@ -7,6 +7,8 @@ import {
     BALLOTS,
     BALLOT_SOURCES,
     CHAPTERS,
+    ELECTION_DAY,
+    ELECTION_DAY_NOTE,
     KEY_DATES,
     KEY_DATE_SOURCES,
     daysBetween,
@@ -66,6 +68,35 @@ describe('the dates', () => {
     });
 });
 
+describe('registering in time', () => {
+    const register = JSON.stringify(
+        CHAPTERS.find((c) => c.id === 'register')!.points,
+    );
+    it('gives the day IEBC plans to stop as a plan, inside what the law allows', () => {
+        const stops = KEY_DATES.find(
+            (d) => d.title === 'Voter registration stops',
+        )!;
+        expect(stops.detail).toContain(
+            'Planned by IEBC, not yet in the Gazette',
+        );
+        expect(spanLabel(stops)).toBe('13 May 2027');
+        expect(daysBetween(stops.from, ELECTION_DAY)).toBeGreaterThan(60);
+    });
+    it('counts the last day to move a vote from the law: 90 days before the election', () => {
+        expect(daysBetween('2027-05-12', ELECTION_DAY)).toBe(90);
+        expect(register).toContain(
+            'By law IEBC must be told at least 90 days before the election, which is by 12 May 2027.',
+        );
+    });
+    it('gives both of IEBC’s windows for checking your details', () => {
+        const check = KEY_DATES.find(
+            (d) => d.title === 'Check your own details',
+        )!;
+        expect(spanLabel(check)).toBe('26 April to 25 May 2027');
+        expect(check.detail).toContain('gives 23 April to 22 May');
+    });
+});
+
 describe('the handbook', () => {
     beforeEach(() => {
         vi.useFakeTimers();
@@ -79,6 +110,16 @@ describe('the handbook', () => {
         expect(w.findAll('[data-status="ahead"]')).toHaveLength(
             KEY_DATES.length,
         );
+        w.unmount();
+    });
+
+    it('says which day stands after the ruling on the election’s year, with its source', () => {
+        const w = mount(HandbookView);
+        const dates = w.get('[data-chapter="dates"]');
+        expect(dates.text()).toContain(ELECTION_DAY_NOTE);
+        expect(
+            dates.findAll('a').some((a) => a.text().startsWith('Citizen')),
+        ).toBe(true);
         w.unmount();
     });
 

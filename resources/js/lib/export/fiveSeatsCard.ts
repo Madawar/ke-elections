@@ -37,7 +37,7 @@ export interface FiveSeatsMap {
 export interface FiveSeatsKeyEntry {
     /** A party abbreviation, IND, "other" or "none" (no approved holder). */
     key: string;
-    /** "UDA", "Independent", "Other parties", "No approved holder yet". */
+    /** "UDA", "Independent", "Other parties", "Vacant" or "No approved holder yet". */
     label: string;
     colour: string;
     /** Seats held across all five. */
@@ -53,6 +53,8 @@ export interface FiveSeatsCardView {
     folded: string[];
     /** Seats with no approved holder, across the five. */
     vacant: number;
+    /** ... of which the data knows to be vacant. */
+    known: number;
     counties: number;
     wards: number;
     /** The five seats' rows of "By the numbers", for the caption. */
@@ -136,6 +138,7 @@ export function fiveSeatsCardView({
         0,
     );
     const urls = BALLOT_ORDER.flatMap((seat) => seatSources(seats, seat));
+    const { rows, known } = numbersCardView({ seats, index, theme });
     return {
         kind: 'fiveSeats',
         theme,
@@ -154,7 +157,10 @@ export function fiveSeatsCardView({
                 ? [
                       {
                           key: 'none',
-                          label: 'No approved holder yet',
+                          label:
+                              known === vacant
+                                  ? 'Vacant'
+                                  : 'No approved holder yet',
                           colour: THEMES[theme].noData,
                           count: vacant,
                       },
@@ -163,9 +169,10 @@ export function fiveSeatsCardView({
         ],
         folded,
         vacant,
+        known,
         counties: count('county'),
         wards: count('ward'),
-        rows: numbersCardView({ seats, index, theme }).rows,
+        rows,
         asOf: seats.data_as_of ?? seats.as_of ?? null,
         source: sourceLine(urls),
         sources: sourceParts(urls),
