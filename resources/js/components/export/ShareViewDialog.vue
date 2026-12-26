@@ -560,7 +560,7 @@ async function copy(text: string, done: string) {
                 <fieldset
                     v-if="options.length > 1"
                     ref="row"
-                    class="shrink-0 [scrollbar-width:none] overflow-x-auto overscroll-x-contain [&::-webkit-scrollbar]:hidden"
+                    class="min-w-0 shrink-0 [scrollbar-width:none] overflow-x-auto overscroll-x-contain [&::-webkit-scrollbar]:hidden"
                 >
                     <legend class="sr-only">Which picture</legend>
                     <div class="flex w-max gap-1.5 px-4 pb-2">

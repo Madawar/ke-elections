@@ -17,7 +17,8 @@ uses(RefreshDatabase::class);
 beforeEach(function () {
     $this->seed(UnitsSeeder::class);
     // Pictures drawn by a test go to a folder of their own.
-    $this->app->useStoragePath(sys_get_temp_dir().'/og-'.bin2hex(random_bytes(4)));
+    $this->pictureFolder = sys_get_temp_dir().'/link-pictures-'.bin2hex(random_bytes(4));
+    $this->app->useStoragePath($this->pictureFolder);
     config(['app.url' => 'https://map.example.test']);
     Artisan::call('data:import', [
         'kind' => 'parties',
@@ -25,6 +26,8 @@ beforeEach(function () {
         '--colours' => base_path('tests/Fixtures/import/party_colours.csv'),
     ]);
 });
+
+afterEach(fn () => File::deleteDirectory($this->pictureFolder));
 
 function sampleTerm(string $seat, string $level, int $code, array $over = []): OfficeHolder
 {

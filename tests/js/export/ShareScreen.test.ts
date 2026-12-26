@@ -97,6 +97,16 @@ describe('the share screen', () => {
         w.unmount();
     });
 
+    it('can scroll its row of cards on a phone', async () => {
+        const w = await open();
+        // A fieldset is never narrower than what is in it unless it is told it may be.
+        const row = $('input[name="view-card"]').closest('fieldset')!;
+        expect([...row.classList]).toEqual(
+            expect.arrayContaining(['min-w-0', 'overflow-x-auto']),
+        );
+        w.unmount();
+    });
+
     it('goes to the next card and back with a swipe, not with a scroll', async () => {
         const w = await open();
         swipe(-120);
