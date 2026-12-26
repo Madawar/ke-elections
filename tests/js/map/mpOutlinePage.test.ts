@@ -194,21 +194,23 @@ describe('MP outlines over the MCA wards, on the page', () => {
         expect(colouringOf(w).outline?.colours.get(289)).toBe('#c8323c');
     });
 
-    it('counts an outline highlight on the map settings button, like a fill highlight', async () => {
+    it('marks the map settings button only for a setting behind it, not for a seat or a party', async () => {
         const w = await mountPage('?seat=mca', at.county);
         const badge = () =>
             w
                 .findAll('button')
                 .find((b) => b.text().includes('Layers'))!
-                .find('.rounded-full')
-                .text();
-        expect(badge()).toBe('1');
+                .find('.rounded-full');
         legendOf(w).vm.$emit('toggleOutline', 'JP');
-        await flushPromises();
-        expect(badge()).toBe('2');
         legendOf(w).vm.$emit('toggle', 'UDA');
         await flushPromises();
-        expect(badge()).toBe('3');
+        expect(badge().exists()).toBe(false);
+        await w
+            .findAll('button')
+            .find((b) => b.text().includes('Layers'))!
+            .trigger('click');
+        await w.get('input[data-mp-outlines]').setValue(false);
+        expect(badge().text()).toBe('1');
     });
 
     it('offers "Show all" for an outline highlight too, and clears both', async () => {

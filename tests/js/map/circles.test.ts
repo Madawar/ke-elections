@@ -273,8 +273,8 @@ describe('CircleKey', () => {
 describe('buildCircleLegend', () => {
     it('says what a circle is, and where and when the number is from', () => {
         const legend = buildCircleLegend(REGISTER, 'voters', 'county', null);
-        expect(legend.title).toBe('Registered voters by county, 2026');
-        expect(legend.note).toContain('twice the area is twice the voters');
+        expect(legend.title).toBe('Registered voters in each county, 2026');
+        expect(legend.lead).toContain('A bigger circle means more voters.');
         expect(legend.note).toContain('8 December 2026');
     });
 });

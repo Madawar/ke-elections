@@ -132,7 +132,7 @@ Local execution ledgers are gitignored and deleted when a feature finishes.
        Source PDFs are in `data/sources/raw_stats/`; `scripts/data/extract-stats.mjs` makes and
        checks the CSVs; `data:import census` and `data:import voters`; `GET /data/stats.json`.
      - "Population" (by county) and "Registered voters" (counties for Kenya, then the units
-       inside the focus) colour views, under "Colour by numbers" in the map settings, with a
+       inside the focus) colour views, first under "Colour by numbers" in the map settings, now under "Voters" above the map, with a
        stepped key, its source and date, and the figure in the hover tooltip.
      - "<unit> in numbers" in the unit panel: voters for every unit, the census for counties.
    - **Also in v0.5.0:**
@@ -246,8 +246,8 @@ Local execution ledgers are gitignored and deleted when a feature finishes.
   Ndakwa's term in West Kabras ends when they were elected MP for Malava.
 - **Outgoing holders' `ended_on` equals the poll date,** which hides the vacancy. Use the real
   vacancy dates, for example Porro 28 Dec 2025 and Endo 27 Jan 2026, plus an "upper bound" flag.
-- **GN 11216 and GN 15266** are missing from `data/sources/raw_mca/sources.csv`. The Elgeyo
-  Marakwet senator note should cite GN 143.
+- Done: GN 11216 and GN 15266 are kept and listed in `data/sources/iebc/index.csv`. The Elgeyo
+  Marakwet senator note should still cite GN 143.
 - **Proposed model:**
   - `office_holders` gains `end_reason` and `ended_on_is_upper_bound`.
   - A new `by_elections` table: vacancy date and cause, status, poll date, gazette refs, and

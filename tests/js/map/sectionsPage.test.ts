@@ -277,34 +277,70 @@ describe('the sections of the app', () => {
             expect(wards.circles?.radius.size).toBe(1450);
         });
 
-        it('keeps the circles for a seat picked next, coloured by its holders', async () => {
-            const w = await fromPlaces();
-            await chip(w, 'Governor');
-            expect(drawn(w).mode).toEqual({ kind: 'seat', seat: 'governor' });
-            expect(drawn(w).circles?.colour).toBeNull();
-            await chip(w, 'MP');
-            expect(drawn(w).circles?.radius.size).toBe(290);
-        });
-
-        it('goes back to filled areas with the switch, and with None', async () => {
-            const w = await fromPlaces();
-            await chip(w, 'Governor');
-            const size = () => w.find('[data-size-by-voters]');
-            if (!size().exists())
+        const group = async (w: Page, key: 'leaders' | 'voters') => {
+            await w.get(`[data-group="${key}"]`).trigger('click');
+            await flushPromises();
+        };
+        const sizeSwitch = async (w: Page) => {
+            if (!w.find('[data-size-by-voters]').exists())
                 await w
                     .findComponent(Legend)
                     .get('button[aria-expanded]')
                     .trigger('click');
-            expect(size().attributes('aria-checked')).toBe('true');
-            await size().trigger('click');
-            await flushPromises();
+            return w.get('[data-size-by-voters]');
+        };
+
+        it('goes from the leaders to the voters and back with one press, each as it was left', async () => {
+            const w = await mountPage('/?seat=mp');
+            await group(w, 'voters');
+            expect(drawn(w).mode).toMatchObject({ kind: 'stat', stat: 'voters' });
+            expect(drawn(w).circles?.colour).not.toBeNull();
+            await chip(w, 'Young voters');
+            await group(w, 'leaders');
+            // The MPs, and filled areas, as before.
+            expect(drawn(w).mode).toEqual({ kind: 'seat', seat: 'mp' });
             expect(drawn(w).circles).toBeUndefined();
-            await size().trigger('click');
+            await group(w, 'voters');
+            expect(drawn(w).mode).toMatchObject({ kind: 'stat', stat: 'youth' });
+        });
+
+        it('sizes a seat’s circles by voters with the switch, and keeps them over a look at the voters', async () => {
+            const w = await mountPage('/?seat=governor');
+            expect((await sizeSwitch(w)).attributes('aria-checked')).toBe(
+                'false',
+            );
+            await (await sizeSwitch(w)).trigger('click');
             await flushPromises();
-            expect(drawn(w).circles).toBeDefined();
+            expect(drawn(w).circles?.colour).toBeNull();
+            await group(w, 'voters');
+            await group(w, 'leaders');
+            expect(drawn(w).mode).toEqual({ kind: 'seat', seat: 'governor' });
+            expect(drawn(w).circles?.colour).toBeNull();
+            await chip(w, 'MP');
+            expect(drawn(w).circles?.radius.size).toBe(290);
             await chip(w, 'None');
             await chip(w, 'Governor');
             expect(drawn(w).circles).toBeUndefined();
+        });
+
+        it('opens the full table of what is on the map, and goes to the place pressed in it', async () => {
+            const w = await mountPage('/?seat=mp');
+            w.findComponent(Legend).vm.$emit('toggle', 'ODM');
+            await flushPromises();
+            w.findComponent(Legend).vm.$emit('table');
+            await flushPromises();
+            const dialog = document.querySelector('[data-table-dialog]')!;
+            expect(dialog.textContent).toContain('Every MP and their voters');
+            // Narrowed to the party picked on the map.
+            expect(
+                dialog.querySelector('[data-table-count]')?.textContent,
+            ).toContain('1 of 290 constituencies');
+            const row = dialog.querySelector<HTMLElement>('[data-row]')!;
+            const name = row.firstChild!.textContent!.trim();
+            row.click();
+            await flushPromises();
+            expect(document.querySelector('[data-table-dialog]')).toBeNull();
+            expect(w.find('h1').text()).toBe(name);
         });
 
         it('leaves percentages as shading: a share is not an amount', async () => {
