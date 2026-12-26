@@ -24,7 +24,12 @@ import { SEAT_COLOURS } from '@/lib/map/theme';
 import InstallCard from './InstallCard.vue';
 import SourceList from './SourceList.vue';
 
-defineEmits<{ showTips: []; sources: [] }>();
+defineEmits<{
+    showTips: [];
+    sources: [];
+    /** "Share a picture" of the dates, the ballot papers, or the steps of a chapter. */
+    share: [card: 'dates' | 'ballots' | 'station'];
+}>();
 
 // An installed app can stay open for days: read the date again whenever it is looked at.
 const today = ref(todayInKenya());
@@ -118,6 +123,14 @@ const papers = BALLOTS.map((b) => ({
             </ol>
             <p class="mt-4 text-[14px]">{{ ELECTION_DAY_NOTE }}</p>
             <SourceList class="mt-3" :sources="KEY_DATE_SOURCES" />
+            <button
+                type="button"
+                data-share-card="dates"
+                class="min-h-11 text-[14px] underline underline-offset-4"
+                @click="$emit('share', 'dates')"
+            >
+                Share a picture
+            </button>
         </section>
 
         <section aria-labelledby="ballots" data-chapter="ballots">
@@ -151,6 +164,14 @@ const papers = BALLOTS.map((b) => ({
                 </li>
             </ul>
             <SourceList class="mt-3" :sources="BALLOT_SOURCES" />
+            <button
+                type="button"
+                data-share-card="ballots"
+                class="min-h-11 text-[14px] underline underline-offset-4"
+                @click="$emit('share', 'ballots')"
+            >
+                Share a picture
+            </button>
         </section>
 
         <div class="border-t border-hairline">
@@ -188,6 +209,15 @@ const papers = BALLOTS.map((b) => ({
                             {{ s }}
                         </li>
                     </ol>
+                    <button
+                        v-if="c.steps"
+                        type="button"
+                        data-share-card="station"
+                        class="min-h-11 text-[14px] underline underline-offset-4"
+                        @click="$emit('share', 'station')"
+                    >
+                        Share a picture
+                    </button>
                     <ol v-if="c.route">
                         <li
                             v-for="(r, i) in c.route"

@@ -9,6 +9,9 @@ import {
     type ElectionsData,
     loadElections,
 } from '@/lib/elections';
+import { raceCards, resultCards } from '@/lib/export/shareLists';
+import type { ShareCard } from '@/lib/export/shareView';
+import { todayInKenya } from '@/lib/handbook';
 import type { ThemeName } from '@/lib/map/theme';
 import { type NominationsData, loadNominations } from '@/lib/nominations';
 import type { PartyRecords } from '@/lib/partyRecord';
@@ -36,6 +39,8 @@ const emit = defineEmits<{
     page: [page: TabPage];
     go: [unit: Unit | null];
     places: [];
+    /** "Share a picture": the cards, and the key of the one to open on. */
+    share: [cards: ShareCard[], start?: string];
 }>();
 
 const elections = shallowRef<ElectionsData | null>(null);
@@ -64,6 +69,33 @@ async function load() {
     loading.value = false;
 }
 onMounted(load);
+
+const shareRace = () =>
+    emit(
+        'share',
+        raceCards(
+            nominations.value,
+            props.records ?? null,
+            todayInKenya(),
+            props.theme,
+        ),
+    );
+function shareResult(date: string, county: Unit | null) {
+    if (!elections.value) return;
+    const cards = resultCards(
+        elections.value,
+        county,
+        outlines.value,
+        props.theme,
+    );
+    emit(
+        'share',
+        cards,
+        cards.find(
+            ({ view }) => view.kind === 'result' && view.election.date === date,
+        )?.key,
+    );
+}
 
 const PAGES = [
     { page: 'elections', label: '2027' },
@@ -114,6 +146,7 @@ const ready = computed(
             :unit="unit"
             @handbook="emit('page', 'handbook')"
             @places="emit('places')"
+            @share="shareRace"
         />
         <template v-else-if="ready">
             <PastVotes
@@ -126,6 +159,7 @@ const ready = computed(
                 :theme="theme"
                 :unit="unit"
                 @go="(u) => emit('go', u)"
+                @share="shareResult"
             />
             <PartyAlliances
                 v-else

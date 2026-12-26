@@ -17,8 +17,6 @@ import {
     shallowRef,
     watch,
 } from 'vue';
-import InPowerExport from '@/components/export/InPowerExport.vue';
-import LocatorExport from '@/components/export/LocatorExport.vue';
 import ShareViewDialog from '@/components/export/ShareViewDialog.vue';
 import TableDialog from '@/components/map/TableDialog.vue';
 import HandbookView from '@/components/handbook/HandbookView.vue';
@@ -97,15 +95,19 @@ import { MAP_LEVELS, fileUrl } from '@/lib/map/style';
 import { type PersonResult, SEAT_TITLE } from '@/lib/search';
 import { SEAT_COLOURS, THEMES } from '@/lib/map/theme';
 import { formatAsOf } from '@/lib/export/format';
-import { leadersCardView } from '@/lib/export/leadersCard';
-import { ballotsCardView } from '@/lib/export/ballotsCard';
-import { votersCardView } from '@/lib/export/votersCard';
-import { fiveSeatsCardView } from '@/lib/export/fiveSeatsCard';
-import { numbersCardView } from '@/lib/export/numbersCard';
 import { partyCardView } from '@/lib/export/partyCard';
 import { type ShareCard, shareCards } from '@/lib/export/shareView';
-import { topCountiesCardView } from '@/lib/export/topCountiesCard';
-import { parseViewQuery, snapshotView } from '@/lib/export/viewState';
+import {
+    type MapNow,
+    cardsHere,
+    handbookCards,
+    leadersKey,
+    mapKey,
+    topCounties,
+} from '@/lib/export/shareLists';
+import { parseStatQuery } from '@/lib/export/sheets/numberMap';
+import { parseViewQuery } from '@/lib/export/viewState';
+import { todayInKenya } from '@/lib/handbook';
 import {
     OPEN_PARTY,
     type PartyScope,
@@ -724,12 +726,17 @@ function applySharedView(data: SeatsData) {
         // After the watcher that puts a new colouring back to filled areas.
         if (bySize) void nextTick(() => (sized.value = true));
     }
+    // A map of a figure: `?show=youth`, with the places its circles stood for.
+    const figure = seat ? null : parseStatQuery(location.search);
+    if (figure) {
+        chooseMode(figure.stat, { save: false });
+        circleLevel.value = figure.level;
+    }
     // Take only our own parameters off the address; anything else (utm_…) stays.
     const query = new URLSearchParams(location.search);
-    if (query.has('seat') || query.has('parties')) {
-        query.delete('seat');
-        query.delete('parties');
-        query.delete('size');
+    if (['seat', 'parties', 'show'].some((k) => query.has(k))) {
+        for (const k of ['seat', 'parties', 'size', 'show', 'level'])
+            query.delete(k);
         const rest = query.toString();
         history.replaceState(
             history.state,
@@ -899,7 +906,7 @@ function selectUnit(
     document.title = `${unit.n} ${unit.l.charAt(0).toUpperCase()}${unit.l.slice(1)} — Kenya Electoral Map`;
     if (!isDesktop.value && snap.value === 'peek' && !sameUnit)
         snap.value = 'half';
-    // The first time the person picks a place (not a link or a step back), point at Share this view.
+    // The first time the person picks a place (not a link or a step back), point at Share a picture.
     if (history === 'user' && !stay) void onboarding.value?.showTip('unit');
 }
 
@@ -1086,7 +1093,7 @@ function shareParty() {
     const abbrev = partyAbbrev.value;
     if (!abbrev) return;
     // Across Kenya the party's top 10 counties for MCA seats come too, when it holds any.
-    sharedCards.value = shareCards([
+    openShare(shareCards([
         partyCardView({
             seats: seats.value,
             abbrev,
@@ -1094,8 +1101,10 @@ function shareParty() {
             index: index.value ?? undefined,
             scope: partyScope.value,
         }),
-        !partyScope.value && topCountiesOf('mca', [abbrev]),
-    ]);
+        !partyScope.value &&
+            index.value &&
+            topCounties(shareData(), 'mca', [abbrev]),
+    ]));
 }
 
 // The person zoomed out of the focused unit: the focus (and the panel) move up to its parent, and
@@ -1207,7 +1216,6 @@ const mapInset = computed(() =>
 /** The share step points inside the sheet: on a phone, open it so the button shows. */
 async function prepareStep(id: string) {
     if (id !== 'share' || isDesktop.value || snap.value !== 'peek') return;
-    if (!canShareView.value) return;
     snap.value = 'half';
     await new Promise((r) => setTimeout(r, 300));
 }
@@ -1527,129 +1535,81 @@ const headTitle = computed(() =>
         ? `${props.unit.name} ${props.unit.level.charAt(0).toUpperCase()}${props.unit.level.slice(1)}`
         : '',
 );
-// ---- share image ------------------------------------------------------------------------
-// The unit is fixed when the dialog opens, so the card doesn't change under the person.
-const exportUnit = shallowRef<(Unit & { l: MapLevel }) | null>(null);
-const exportNational = ref(false);
-function shareUnit() {
-    const u = panelUnit.value;
-    if (u && u.l !== 'province') exportUnit.value = u as Unit & { l: MapLevel };
-}
-
-// ---- share this view --------------------------------------------------------------------
-// The view is fixed when the dialog opens, so the card doesn't change under the person.
+// ---- share a picture --------------------------------------------------------------------
+// The cards are fixed when the dialog opens, so they do not change under the person.
 const isSeatMode = computed(() => isSeatColouring(colourKey.value));
-// A seat view can be shared as it is. "County seats" has cards for all of Kenya (five seats, by
-// the numbers) and for a county (its leaders); its stripes have no "This view".
-const canShareView = computed(() => {
-    if (!isSeatMode.value) return false;
-    if (colourKey.value !== COUNTY_SEATS) return true;
-    const level = focusOf(selection.value)?.level;
-    return !level || level === 'county';
-});
-// The cards the share dialog offers, the first being the one it opens on; empty while it is shut.
 const sharedCards = shallowRef<ShareCard[]>([]);
-// A county's or a constituency's leaders card; a ward's is "Who represents this ward".
-const leadersOf = (focus: FocusSelection | null) =>
-    !index.value || !focus
-        ? null
-        : focus.level === 'ward'
-          ? ballotsCardView({
-                seats: seats.value,
-                index: index.value,
-                ward: focus.code,
-                theme: theme.value,
-            })
-          : leadersCardView({
-                seats: seats.value,
-                index: index.value,
-                focus,
-                theme: theme.value,
-            });
-/**
- * "Top 10 counties" for all of Kenya: a seat a county has more than one of (MP, MCA) and exactly
- * one group highlighted (a party or the independents) that holds any of it; otherwise null.
- */
-function topCountiesOf(seat: ColourKey, only: readonly string[]) {
-    if (!index.value || (seat !== 'mp' && seat !== 'mca') || only.length !== 1)
-        return null;
-    const card = topCountiesCardView({
-        seats: seats.value,
-        index: index.value,
-        seat,
-        group: only[0],
-        theme: theme.value,
-    });
-    return card.rows.length ? card : null;
+/** The card it opens on: the one asked for by its key, or the first. */
+const sharedStart = ref<string | undefined>();
+const sharedView = computed(
+    () =>
+        (
+            sharedCards.value.find((c) => c.key === sharedStart.value) ??
+            sharedCards.value[0]
+        )?.view,
+);
+function openShare(cards: ShareCard[], start?: string) {
+    sharedStart.value = start;
+    sharedCards.value = cards;
 }
-function shareView() {
+const shareData = () => ({
+    seats: seats.value,
+    index: index.value!,
+    stats: stats.value,
+    theme: theme.value,
+});
+const mapNow = (): MapNow => {
     const k = colourKey.value;
-    if (!index.value || k === 'none' || k === 'province' || isStatKey(k)) return;
     const focus = focusOf(selection.value);
-    if (k === COUNTY_SEATS) {
-        if (focus) return shareLeaders();
-        // All of Kenya on the striped map: the national cards, with no "This view".
-        sharedCards.value = shareCards([
-            fiveSeatsCardView({ seats: seats.value, index: index.value, theme: theme.value }),
-            numbersCardView({ seats: seats.value, index: index.value, theme: theme.value }),
-        ]);
-        return;
-    }
-    // "This view", then the other cards for what is in view: one line each.
-    sharedCards.value = shareCards([
-        snapshotView({
-            seats: seats.value,
-            index: index.value,
-            seat: k,
-            focus,
-            only: onlyParties.value,
-            showSurroundings: showSurroundings.value,
-            theme: theme.value,
-            mpOutlines: mpOutlines.value,
-            onlyMp: onlyMpParties.value,
-            sized:
-                circles.value && stats.value.voters
-                    ? {
-                          circles: circles.value,
-                          asOf: stats.value.voters.as_of,
-                      }
-                    : null,
-        }),
-        leadersOf(focus),
-        !focus &&
-            fiveSeatsCardView({
-                seats: seats.value,
-                index: index.value,
-                theme: theme.value,
-            }),
-        !focus &&
-            numbersCardView({
-                seats: seats.value,
-                index: index.value,
-                theme: theme.value,
-            }),
-        !focus && topCountiesOf(k, onlyParties.value),
-    ]);
+    return {
+        colour: k,
+        focus,
+        only: onlyParties.value,
+        showSurroundings: showSurroundings.value,
+        mpOutlines: mpOutlines.value,
+        onlyMp: onlyMpParties.value,
+        sized: circles.value
+            ? {
+                  circles: circles.value,
+                  asOf: stats.value.voters?.as_of ?? '',
+              }
+            : null,
+        level:
+            circles.value?.level ??
+            (isStatKey(k) ? statLevel(k, focus?.level ?? null) : 'county'),
+    };
+};
+/** "Share" on the map's key and in the panel: everything about what is in view, the map first. */
+function shareView() {
+    if (!index.value) return;
+    const cards = cardsHere(shareData(), mapNow());
+    openShare(cards, mapKey(cards, colourKey.value));
 }
-
-/** The Numbers section's card: the voters of the place it is on, as 100 people. */
-function shareNumbers() {
-    if (!stats.value) return;
-    sharedCards.value = shareCards([
-        votersCardView({
-            stats: stats.value,
-            unit: selection.value,
-            theme: theme.value,
-        }),
-    ]);
-}
-
-/**
- * The leaders card of the focused unit ("County leaders in <county>", "Leaders of <constituency>"),
- * or a ward's "Who represents" card.
- */
+/** "Share" beside "Who represents": the same pictures, opened on the people. */
 function shareLeaders() {
-    sharedCards.value = shareCards([leadersOf(focusOf(selection.value))]);
+    if (!index.value) return;
+    const cards = cardsHere(shareData(), mapNow());
+    openShare(cards, leadersKey(cards));
+}
+function shareHandbook(card: 'dates' | 'ballots' | 'station') {
+    const cards = handbookCards(todayInKenya(), theme.value);
+    openShare(
+        cards,
+        cards.find(({ view }) => view.kind === 'words' && view.card === card)
+            ?.key,
+    );
+}
+/** The Numbers section's cards: the voters of the place as 100 people first. */
+function shareNumbers() {
+    if (!index.value) return;
+    const cards = cardsHere(shareData(), {
+        ...mapNow(),
+        // The place as the section shows it, whatever colours the map behind has.
+        ...(isStatKey(colourKey.value)
+            ? {}
+            : { colour: 'youth', sized: null, level: statLevel('youth', focusOf(selection.value)?.level ?? null) }),
+    });
+    openShare(cards, 'voters');
 }
 
 const showView = (v: typeof view.value) => {
@@ -1830,10 +1790,9 @@ const showView = (v: typeof view.value) => {
                 "
                 @size="(on) => (sized = on)"
                 @circle-level="(l) => (circleLevel = l)"
-                :shareable="canShareView"
+                :shareable="tableHere"
                 :share-emphasis="
-                    canShareView &&
-                    (onlyParties.length > 0 || !!focusOf(selection))
+                    onlyParties.length > 0 || !!focusOf(selection)
                 "
                 @toggle="toggleParty"
                 @toggle-outline="toggleMpParty"
@@ -1968,9 +1927,11 @@ const showView = (v: typeof view.value) => {
                     @page="onTab"
                     @go="pickInNumbers"
                     @places="onTab('places')"
+                    @share="openShare"
                 />
                 <HandbookView
                     v-else-if="tab === 'handbook'"
+                    @share="shareHandbook"
                     @show-tips="showTipsAgain"
                     @sources="onTab('sources')"
                 />
@@ -2021,11 +1982,9 @@ const showView = (v: typeof view.value) => {
                     :towns="townsIn"
                     :highlight-seat="highlightSeat"
                     v-model:show-surroundings="showSurroundings"
-                    :can-share-view="canShareView"
                     @go="(u) => selectUnit(u)"
                     @party="openParty"
-                    @share="shareUnit"
-                    @share-view="shareView"
+                    @share="shareView"
                     @share-leaders="shareLeaders"
                     @numbers="onTab('numbers')"
                     @votes="onTab('votes')"
@@ -2034,11 +1993,9 @@ const showView = (v: typeof view.value) => {
                     v-else
                     :seats="seats"
                     :highlight-party="highlightParty"
-                    :can-share-view="canShareView"
                     @colour-by="chooseMode"
                     @party="openParty"
-                    @share="exportNational = true"
-                    @share-view="shareView"
+                    @share="shareView"
                 />
             </template>
         </BottomSheet>
@@ -2046,19 +2003,6 @@ const showView = (v: typeof view.value) => {
             <TabBar :tab="tabOf(tab)" @select="onTab" />
         </div>
 
-        <LocatorExport
-            v-if="exportUnit && index && manifest"
-            :open="true"
-            :unit="exportUnit"
-            :index="index"
-            :seats="seats"
-            :manifest="manifest"
-            :province-of-county="provinceOfCounty"
-            :theme="THEMES[theme]"
-            :colouring="areaColouring"
-            :show-surroundings="showSurroundings"
-            @update:open="(v) => !v && (exportUnit = null)"
-        />
         <TableDialog
             v-if="table && index"
             v-model:open="tableOpen"
@@ -2072,9 +2016,9 @@ const showView = (v: typeof view.value) => {
             @pick="(u) => selectUnit(u)"
         />
         <ShareViewDialog
-            v-if="sharedCards.length && index && manifest"
+            v-if="sharedView && index && manifest"
             :open="true"
-            :view="sharedCards[0].view"
+            :view="sharedView"
             :cards="sharedCards"
             :context="{
                 manifest,
@@ -2083,11 +2027,6 @@ const showView = (v: typeof view.value) => {
                 seats,
             }"
             @update:open="(v) => !v && (sharedCards = [])"
-        />
-        <InPowerExport
-            v-model:open="exportNational"
-            :seats="seats"
-            :theme="THEMES[theme]"
         />
 
         <Onboarding

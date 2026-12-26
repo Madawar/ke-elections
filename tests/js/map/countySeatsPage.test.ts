@@ -115,6 +115,9 @@ const colouringOf = (w: Page) =>
     };
 const T = THEMES.light;
 
+/** Everything there is to share about Nairobi City, whatever the map shows. */
+const COUNTY_CARDS = '105 seats|County leaders|MPs|MCAs|Side by side';
+
 describe('the "County seats" view on the page', () => {
     beforeEach(() => {
         localStorage.clear();
@@ -155,7 +158,7 @@ describe('the "County seats" view on the page', () => {
         const legend = w.findComponent(Legend);
         expect(legend.props('title')).toBe('County seats across Kenya by party');
         expect(legend.props('note')).toContain(
-            'Each county is striped by its Governor, Senator and Woman Rep.',
+            'The stripes in each county are the parties of its Governor, Senator and Woman Rep.',
         );
         expect(
             legend.props('rows').map((r: { key: string; count: number }) => [
@@ -205,7 +208,7 @@ describe('the "County seats" view on the page', () => {
         );
     });
 
-    it('offers "Five seats" and "By the numbers" for all of Kenya (no "This view" of the stripes), and shares a county as its leaders card', async () => {
+    it('offers "Five seats" and "By the numbers" for all of Kenya (no "This map" of the stripes), and opens a county on its leaders card', async () => {
         const kenya = await mountPage('?seat=county_seats');
         expect(kenya.findComponent(Legend).props('shareable')).toBe(true);
         kenya.findComponent(Legend).vm.$emit('share');
@@ -213,7 +216,7 @@ describe('the "County seats" view on the page', () => {
         const national = kenya.get('[data-share-kind]');
         expect(national.attributes('data-share-kind')).toBe('fiveSeats');
         expect(national.attributes('data-share-cards')).toBe(
-            'Five seats|By the numbers',
+            'Five seats|By the numbers|Parliament',
         );
         kenya.unmount();
         document.body.innerHTML = '';
@@ -224,8 +227,7 @@ describe('the "County seats" view on the page', () => {
         const dialog = w.get('[data-share-kind]');
         expect(dialog.attributes('data-share-kind')).toBe('leaders');
         expect(dialog.attributes('data-share-unit')).toBe('Nairobi City');
-        expect(dialog.attributes('data-share-offers')).toBeUndefined();
-        expect(dialog.attributes('data-share-cards')).toBe('County leaders');
+        expect(dialog.attributes('data-share-cards')).toBe(COUNTY_CARDS);
     });
 });
 
@@ -248,7 +250,13 @@ describe('sharing the leaders of a unit', () => {
     });
 
     it('offers "County leaders" beside the view whenever a county is focused, whatever the seat mode', async () => {
-        for (const seat of ['governor', 'mp', 'mca']) {
+        for (const [seat, cards] of [
+            ['governor', `This map|${COUNTY_CARDS}`],
+            // The plain map of its MPs or MCAs is one of the county's own pictures: not there twice.
+            ['mp', COUNTY_CARDS],
+            ['mca', COUNTY_CARDS],
+            ['mca&parties=odm', `This map|${COUNTY_CARDS}`],
+        ]) {
             const w = await mountPage(`?seat=${seat}`, county);
             w.findComponent(Legend).vm.$emit('share');
             await flushPromises();
@@ -258,7 +266,7 @@ describe('sharing the leaders of a unit', () => {
                 'Nairobi City',
             );
             expect(dialog.attributes('data-share-cards'), seat).toBe(
-                'This view|County leaders',
+                cards,
             );
             w.unmount();
         }
@@ -272,7 +280,7 @@ describe('sharing the leaders of a unit', () => {
             'Mathare',
         );
         expect(w.get('[data-share-kind]').attributes('data-share-cards')).toBe(
-            'This view|Leaders',
+            'This map|Leaders|Side by side',
         );
         const kenya = await mountPage('?seat=mca');
         kenya.findComponent(Legend).vm.$emit('share');
@@ -282,7 +290,7 @@ describe('sharing the leaders of a unit', () => {
         ).toBeUndefined();
         expect(
             kenya.get('[data-share-kind]').attributes('data-share-cards'),
-        ).toBe('This view|Five seats|By the numbers');
+        ).toBe('This map|Five seats|By the numbers|Parliament');
     });
 
     it('offers the top 10 counties for all of Kenya when the seat is MP or MCA and one group is highlighted', async () => {
@@ -300,28 +308,28 @@ describe('sharing the leaders of a unit', () => {
             return out;
         };
         expect(await offered('?seat=mca&parties=ind')).toEqual([
-            'This view|Five seats|By the numbers|Top 10 counties',
+            'This map|Top 10 counties|Five seats|By the numbers|Parliament',
             'IND mca',
         ]);
         expect(await offered('?seat=mp&parties=odm')).toEqual([
-            'This view|Five seats|By the numbers|Top 10 counties',
+            'This map|Top 10 counties|Five seats|By the numbers|Parliament',
             'ODM mp',
         ]);
         // Not for a seat a county has one of, more than one group, none, or a place.
         expect(await offered('?seat=governor&parties=uda')).toEqual([
-            'This view|Five seats|By the numbers',
+            'This map|Same-size map|Five seats|By the numbers|Parliament',
             undefined,
         ]);
         expect(await offered('?seat=mca&parties=odm,uda')).toEqual([
-            'This view|Five seats|By the numbers',
+            'This map|Five seats|By the numbers|Parliament',
             undefined,
         ]);
         expect(await offered('?seat=mca')).toEqual([
-            'This view|Five seats|By the numbers',
+            'This map|Five seats|By the numbers|Parliament',
             undefined,
         ]);
         expect(await offered('?seat=mca&parties=ind', county)).toEqual([
-            'This view|County leaders',
+            `This map|${COUNTY_CARDS}`,
             undefined,
         ]);
     });
@@ -337,10 +345,12 @@ describe('sharing the leaders of a unit', () => {
         const dialog = w.get('[data-share-kind]');
         expect(dialog.attributes('data-share-kind')).toBe('leaders');
         expect(dialog.attributes('data-share-unit')).toBe('Mathare');
-        expect(dialog.attributes('data-share-cards')).toBe('Leaders');
+        expect(dialog.attributes('data-share-cards')).toBe(
+            'Leaders|Side by side',
+        );
     });
 
-    it('on a ward, "Share leaders" opens "Who represents this ward", and "Share this view" lists "This view" and "Who represents"', async () => {
+    it('on a ward, "Share leaders" opens "Who represents this ward", and "Share a picture" starts on the map', async () => {
         const w = await mountPage('?seat=mca', ward);
         await w
             .findComponent(UnitPanel)
@@ -349,7 +359,9 @@ describe('sharing the leaders of a unit', () => {
         await flushPromises();
         const dialog = w.get('[data-share-kind]');
         expect(dialog.attributes('data-share-kind')).toBe('ballots');
-        expect(dialog.attributes('data-share-cards')).toBe('Who represents');
+        expect(dialog.attributes('data-share-cards')).toBe(
+            'This map|Who represents',
+        );
         w.unmount();
         document.body.innerHTML = '';
         const v = await mountPage('?seat=mca', ward);
@@ -357,13 +369,13 @@ describe('sharing the leaders of a unit', () => {
         await flushPromises();
         const shared = v.get('[data-share-kind]');
         expect(shared.attributes('data-share-kind')).toBe('party');
-        expect(shared.attributes('data-share-cards')).toBe('This view|Who represents');
+        expect(shared.attributes('data-share-cards')).toBe('This map|Who represents');
     });
 
     it('keeps the leaders card for a county and a constituency from the panel', async () => {
         for (const [unit, cards] of [
-            [county, 'County leaders'],
-            [constituency, 'Leaders'],
+            [county, COUNTY_CARDS],
+            [constituency, 'This map|Leaders|Side by side'],
         ] as const) {
             const w = await mountPage('?seat=mca', unit);
             await w

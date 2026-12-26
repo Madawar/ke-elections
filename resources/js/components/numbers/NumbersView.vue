@@ -195,7 +195,7 @@ const compareSource = computed(() => [
                     class="mt-3 min-h-11 rounded-md bg-ink px-4 text-[15px] font-medium text-surface"
                     @click="emit('share')"
                 >
-                    Share these numbers
+                    Share a picture
                 </button>
             </section>
 
