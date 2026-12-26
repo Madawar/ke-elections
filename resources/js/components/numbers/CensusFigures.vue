@@ -88,8 +88,8 @@ const parentCounty = computed(() =>
                 The 2019 census
             </h2>
             <p class="mt-1 text-[15px]">
-                KNBS publishes the census by county, so {{ name }} has no census
-                figures of its own.
+                The census results are given for whole counties only, so there
+                are none for {{ name }}.
             </p>
             <button
                 type="button"

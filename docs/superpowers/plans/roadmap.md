@@ -1,7 +1,7 @@
 # Roadmap and open decisions
 
-Last updated 2026-12-26, when v0.7.0 (a record of every party, vacant seats, voters as circles, and the
-watch on official pages) was released. This is the committed record of what comes next.
+Last updated 2026-12-26, when v0.8.0 (leaders or voters above the map, the full table, filters made for
+phones, plain words, and kept copies of IEBC's documents) was released. This is the committed record of what comes next.
 Local execution ledgers are gitignored and deleted when a feature finishes.
 
 ## Done on develop
@@ -73,6 +73,9 @@ Local execution ledgers are gitignored and deleted when a feature finishes.
   where the scheduler runs. What it cannot see (governors, wards, court rulings) and the dates to come
   back on are in `docs/research/monitor/README.md`.
   - **To do on 12 January 2027:** import Migwani's new MCA once the winner is gazetted.
+- **Leaders or voters, the full table and filters made for phones** (v0.8.0): the number views moved out
+  of the map settings, the legend opens a sortable table, and every legend and note is in plain words.
+  - **Kept copies:** IEBC's documents are in `data/sources/iebc/`; add each new one that is cited.
 
 ## Queue, in order (owner priorities as of 2026-11-27)
 1. **All eight share formats.** The owner said, 2026-11-27: "I loved all."
@@ -132,7 +135,7 @@ Local execution ledgers are gitignored and deleted when a feature finishes.
        Source PDFs are in `data/sources/raw_stats/`; `scripts/data/extract-stats.mjs` makes and
        checks the CSVs; `data:import census` and `data:import voters`; `GET /data/stats.json`.
      - "Population" (by county) and "Registered voters" (counties for Kenya, then the units
-       inside the focus) colour views, under "Colour by numbers" in the map settings, with a
+       inside the focus) colour views, first under "Colour by numbers" in the map settings, now under "Voters" above the map, with a
        stepped key, its source and date, and the figure in the hover tooltip.
      - "<unit> in numbers" in the unit panel: voters for every unit, the census for counties.
    - **Also in v0.5.0:**
@@ -246,8 +249,8 @@ Local execution ledgers are gitignored and deleted when a feature finishes.
   Ndakwa's term in West Kabras ends when they were elected MP for Malava.
 - **Outgoing holders' `ended_on` equals the poll date,** which hides the vacancy. Use the real
   vacancy dates, for example Porro 28 Dec 2025 and Endo 27 Jan 2026, plus an "upper bound" flag.
-- **GN 11216 and GN 15266** are missing from `data/sources/raw_mca/sources.csv`. The Elgeyo
-  Marakwet senator note should cite GN 143.
+- Done: GN 11216 and GN 15266 are kept and listed in `data/sources/iebc/index.csv`. The Elgeyo
+  Marakwet senator note should still cite GN 143.
 - **Proposed model:**
   - `office_holders` gains `end_reason` and `ended_on_is_upper_bound`.
   - A new `by_elections` table: vacancy date and cause, status, poll date, gazette refs, and

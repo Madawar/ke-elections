@@ -146,21 +146,21 @@ export const TOUR_STEPS: TourStep[] = [
     },
     {
         id: 'seat-chips',
-        label: 'Seat colours',
+        label: 'Leaders and voters',
         anchors: ['seat-chips'],
         sides: ['below', 'above'],
-        text: 'Colour the map by who holds each seat: Governor, Senator, Woman Rep, MP or MCA.',
+        text: 'Leaders shows which party holds each seat. Voters shows how many voters each place has.',
     },
     {
         id: 'legend',
-        label: 'Legend',
+        label: 'What the colours mean',
         anchors: ['legend'],
         sides: ['above', 'right', 'below'],
         text: 'Tap a party to show only its seats. Tap more than one to compare.',
         // Nothing is coloured yet on a first visit, so there is no legend to point at.
         fallback: {
             anchors: ['seat-chips'],
-            text: 'Pick a seat above and a legend appears. Tap a party in it to show only its seats, or tap more than one to compare.',
+            text: 'Pick a seat above, such as MP, and its parties appear. Tap a party to show only its seats, or tap more than one to compare.',
         },
     },
     {

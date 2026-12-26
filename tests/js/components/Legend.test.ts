@@ -477,7 +477,7 @@ describe('Legend: circles sized by voters', () => {
             .text()
             .replace(/\s+/g, ' ');
         expect(note).toBe(
-            'Colour is the party that holds the seat. Size is every registered voter in the place, not votes for that party.',
+            'The colour is the party that holds the seat. A bigger circle means more registered voters there. It does not mean more votes for that party.',
         );
     });
 });
@@ -629,3 +629,79 @@ describe('Legend: two lists in the MCA view (MP outlines and MCA fills)', () => 
         expect(mountLegend({ outline: null, fillTitle: 'MCAs (fill)' }).find('h4').exists()).toBe(false);
     });
 });
+
+describe('Legend: closed on a phone, a strip under the map', () => {
+    beforeEach(() => localStorage.clear());
+    const strip = (props = {}) =>
+        mountLegend({ open: false, strip: true, ...props });
+
+    it('keeps the parties in view, each a filter with its seats', async () => {
+        const w = strip({ highlighted: [], filtered: false });
+        const parties = w.findAll('[data-strip-key]');
+        expect(parties.length).toBeGreaterThan(1);
+        expect(parties[0].attributes('aria-pressed')).toBe('false');
+        expect(parties[0].classes()).toContain('min-h-11');
+        await parties[0].trigger('click');
+        expect(w.emitted('toggle')).toEqual([
+            [parties[0].attributes('data-strip-key')],
+        ]);
+        expect(w.find('[data-strip-clear]').exists()).toBe(false);
+    });
+
+    it('marks what is picked, and takes it off with "Show all"', async () => {
+        const key = strip().get('[data-strip-key]').attributes('data-strip-key');
+        const w = strip({ highlighted: [key], filtered: true });
+        expect(
+            w.get(`[data-strip-key="${key}"]`).attributes('aria-pressed'),
+        ).toBe('true');
+        await w.get('[data-strip-clear]').trigger('click');
+        expect(w.emitted('clear')).toHaveLength(1);
+    });
+
+    it('offers the table of the picked parties, or of all of them', async () => {
+        const all = strip({ table: true });
+        expect(all.get('[data-strip-table]').text()).toBe('Table');
+        const picked = strip({ table: true, filtered: true });
+        expect(picked.findAll('[data-strip-table]')).toHaveLength(1);
+        expect(picked.get('[data-strip-table]').text()).toBe(
+            'See these in a table',
+        );
+    });
+
+    it('opens to the whole legend', async () => {
+        const w = strip();
+        await w.get('button[aria-expanded="false"]').trigger('click');
+        expect(w.emitted('update:open')).toEqual([[true]]);
+    });
+
+    it('shows steps in their order between "Less" and "More", with the table beside them', async () => {
+        const w = strip({
+            rows: [0, 1, 2].map((i) => ({
+                key: `step-${i}`,
+                label: `Step ${i}`,
+                colour: `#00000${i}`,
+            })),
+            table: true,
+        });
+        expect(w.get('[data-strip-steps]').text().replace(/\s+/g, ' ')).toBe(
+            'Less More',
+        );
+        await w.get('[data-strip-table]').trigger('click');
+        expect(w.emitted('table')).toHaveLength(1);
+    });
+});
+
+describe('Legend: the full table and the plain line', () => {
+    it('says what the colours mean first, and offers the table', async () => {
+        const w = mountLegend({
+            lead: 'Darker means more voters.',
+            table: true,
+        });
+        expect(w.get('[data-legend-lead]').text()).toBe(
+            'Darker means more voters.',
+        );
+        await w.get('[data-open-table]').trigger('click');
+        expect(w.emitted('table')).toHaveLength(1);
+    });
+});
+

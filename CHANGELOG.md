@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.8.0, 26 December 2026
+
+### Voters, out in the open
+- **Leaders or Voters:** a switch above the map goes between who holds each seat and how many voters each
+  place has: all voters, young voters, the change since 2022, and the population. These were hidden in
+  the map settings under "Colour by numbers", which is gone. Each side comes back as it was left.
+- **The full table:** the box that explains the map now opens a table of every place behind it. Press a
+  heading to sort, search or filter it, change between counties, constituencies and wards, and press a
+  place to see it on the map. It fills a phone's screen, with the names kept in view as the figures
+  scroll sideways.
+
+### Filtering, for a thumb
+- **Places:** one row of buttons says what the list is narrowed to. Each opens a full list of choices from
+  the bottom of the phone, with a count beside every party. More than one party can be picked, vacant seats
+  can be found, and any constituency is found by typing. The list itself starts far higher up.
+- **On the map:** a phone shows the parties in a strip under the map, to press as filters with the map
+  still in view. The open box used to cover the map it explains.
+- The phone's Back gesture closes a list or the table first, where the browser allows it.
+
+### Plain words
+- Every number view says in one line what it counts and what a darker colour or a bigger circle means:
+  "40% means 40 out of every 100 voters. Darker means more young voters." The rest of the note is the source.
+- Steps read "34% to 37.9%" and "Fewer than 220,000". "Interim" is now "not final", and a register that
+  "grew by 15.0%" is now a number of voters that "went up by 15.0%".
+
+### Kept copies
+- Copies of the IEBC documents the app is built on are kept in `data/sources/iebc/`, with a list of where each
+  came from and its checksum. Files that print people's ID numbers or private contacts are left out.
+
 ## 0.7.0, 26 December 2026
 
 ### A record of every party

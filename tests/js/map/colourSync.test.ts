@@ -122,7 +122,7 @@ async function mountPage(search = '', unit: object | null = null) {
 }
 const checked = (w: Awaited<ReturnType<typeof mountPage>>) =>
     w
-        .findAll('[role="radio"]')
+        .findAll('[data-chips] [role="radio"]')
         .filter((r) => r.attributes('aria-checked') === 'true')
         .map((r) => r.text());
 
@@ -149,24 +149,24 @@ describe('the seat chips and the legend share one colour mode', () => {
         const w = await mountPage();
         expect(w.findComponent(SeatChips).exists()).toBe(true);
         expect(w.find('[data-onboarding="seat-chips"]').exists()).toBe(true);
-        expect(w.findAll('[role="radio"]')).toHaveLength(7);
+        expect(w.findAll('[data-chips] [role="radio"]')).toHaveLength(7);
         expect(checked(w)).toEqual(['None']);
         expect(w.findComponent(Legend).exists()).toBe(false);
     });
 
     it('opens the legend for the seat when a chip is pressed', async () => {
         const w = await mountPage();
-        await w.findAll('[role="radio"]')[4].trigger('click');
+        await w.findAll('[data-chips] [role="radio"]')[4].trigger('click');
         expect(checked(w)).toEqual(['MP']);
         expect(w.findComponent(Legend).props('title')).toBe(
             'MP seats across Kenya by party',
         );
-        await w.findAll('[role="radio"]')[1].trigger('click');
+        await w.findAll('[data-chips] [role="radio"]')[1].trigger('click');
         expect(checked(w)).toEqual(['Governor']);
         expect(w.findComponent(Legend).props('title')).toBe(
             'Governor seats across Kenya by party',
         );
-        await w.findAll('[role="radio"]')[0].trigger('click');
+        await w.findAll('[data-chips] [role="radio"]')[0].trigger('click');
         expect(checked(w)).toEqual(['None']);
         expect(w.findComponent(Legend).exists()).toBe(false);
     });
@@ -212,7 +212,7 @@ describe('the seat chips and the legend share one colour mode', () => {
         expect(checked(w)).toEqual([]);
         expect(w.findComponent(Legend).props('title')).toMatch(/province/i);
         // Choosing a chip takes the tint off again.
-        await w.findAll('[role="radio"]')[1].trigger('click');
+        await w.findAll('[data-chips] [role="radio"]')[1].trigger('click');
         expect(checked(w)).toEqual(['Governor']);
         expect(
             (panel.find('input[type="checkbox"]').element as HTMLInputElement)
@@ -222,7 +222,7 @@ describe('the seat chips and the legend share one colour mode', () => {
 
     it('does not let a seat with no approved data be chosen', async () => {
         const w = await mountPage();
-        const senator = w.findAll('[role="radio"]')[2];
+        const senator = w.findAll('[data-chips] [role="radio"]')[2];
         expect(senator.attributes('aria-disabled')).toBe('true');
         await senator.trigger('click');
         expect(checked(w)).toEqual(['None']);
@@ -251,7 +251,7 @@ describe('the seat chips and the legend share one colour mode', () => {
         };
         const chip = (w: Awaited<ReturnType<typeof mountPage>>, name: string) =>
             w
-                .findAll('[role="radio"]')
+                .findAll('[data-chips] [role="radio"]')
                 .find((r) => r.find('[data-chip-label]').text() === name)!;
         const title = (w: Awaited<ReturnType<typeof mountPage>>) =>
             w.find('h1').text();

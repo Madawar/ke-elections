@@ -76,7 +76,7 @@ describe('votersCardView', () => {
 
     it('says what changed in plain words, up, down or not at all', () => {
         expect(votersNote(nairobi)).toBe(
-            '274,911 more than in 2022 (+11.4%). The register is interim. 341 listed as others are not drawn.',
+            '274,911 more than in 2022 (+11.4%). This register is not final. 341 listed as others are not drawn.',
         );
         const fell = card(index.get('ward', 287)!)!;
         expect(votersNote(fell)).toMatch(/fewer than in 2022 \(−46\.5%\)\./);

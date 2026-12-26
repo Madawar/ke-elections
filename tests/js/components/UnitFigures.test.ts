@@ -47,9 +47,9 @@ describe('UnitFigures', () => {
         expect(w.find('[data-figure="population"]').text()).toBe('4,397,073');
         expect(w.text()).toContain('703.9 sq km');
         expect(w.text()).toContain(
-            'as of 23 June 2022. The total adds up its wards.',
+            'as of 23 June 2022. The total is all its wards added together.',
         );
-        expect(w.text()).toContain('census night 24 August 2019');
+        expect(w.text()).toContain('night of 24 August 2019');
     });
 
     it('shows only voters for a ward, with no census', () => {
@@ -58,7 +58,7 @@ describe('UnitFigures', () => {
         });
         expect(w.find('[data-figure="voters"]').text()).toBe('19,193');
         expect(w.find('[data-figure="population"]').exists()).toBe(false);
-        expect(w.text()).not.toContain('adds up its wards');
+        expect(w.text()).not.toContain('added together');
     });
 
     it('shows the change since the register before, and the share aged 18 to 35', async () => {
@@ -90,7 +90,7 @@ describe('UnitFigures', () => {
         );
         expect(w.text()).toContain('Change since 2022');
         expect(w.find('[data-figure="youth"]').text()).toBe('38.3%');
-        expect(w.text()).toContain('moved from one place to another');
+        expect(w.text()).toContain('people who moved their vote to a new place');
         await w.find('[data-open-numbers]').trigger('click');
         expect(w.emitted('numbers')).toHaveLength(1);
     });

@@ -79,16 +79,16 @@ const headline = computed(() => {
         ? `${base}, the same as in ${then}.`
         : `${base}, ${fmt(Math.abs(a))} ${a > 0 ? 'more' : 'fewer'} than in ${then}.`;
 });
-/** "The register grew by 11.4%. Across Kenya it grew by 15.0%." */
+/** "The number of voters went up by 11.4%. In all of Kenya it went up by 15.0%." */
 const grew = (pct: number) =>
     pct === 0
         ? 'did not change'
-        : `${pct > 0 ? 'grew' : 'shrank'} by ${formatMeasure('growth', pct).replace(/^[+−-]/, '')}`;
+        : `went ${pct > 0 ? 'up' : 'down'} by ${formatMeasure('growth', pct).replace(/^[+−-]/, '')}`;
 const pace = computed(() => {
     if (growth.value === null || kenyaGrowth.value === null) return '';
-    const own = `The register ${grew(growth.value)}.`;
+    const own = `The number of voters ${grew(growth.value)}.`;
     return place.value
-        ? `${own} Across Kenya it ${grew(kenyaGrowth.value)}.`
+        ? `${own} In all of Kenya it ${grew(kenyaGrowth.value)}.`
         : own;
 });
 /** Why Kenya's figure here is a little under the one IEBC announces. */
@@ -96,7 +96,7 @@ const outside = computed(() => {
     const v = register.value;
     const o = v && !place.value ? OUTSIDE_WARDS[v.as_of] : undefined;
     return o && v
-        ? `IEBC’s national figure is ${fmt(v.kenya + o.diaspora + o.prisons)}: it also counts ${fmt(o.diaspora)} voters abroad and ${fmt(o.prisons)} in prisons, who are in no ward.`
+        ? `IEBC’s own total is ${fmt(v.kenya + o.diaspora + o.prisons)}. It also counts ${fmt(o.diaspora)} voters who live outside Kenya and ${fmt(o.prisons)} in prisons.`
         : '';
 });
 const groups = computed(() => voterGroups(props.stats, place.value));
@@ -115,8 +115,8 @@ const strips = computed(() =>
 );
 const compareTitle = computed(() =>
     props.unit
-        ? `${name.value} among Kenya’s ${LEVEL_PLURAL[level.value]}`
-        : 'How far apart the counties are',
+        ? `${name.value} beside Kenya’s other ${LEVEL_PLURAL[level.value]}`
+        : 'How the counties compare',
 );
 /** Both registers, and the census when a strip draws it. */
 const compareSource = computed(() => [
@@ -183,8 +183,9 @@ const compareSource = computed(() => [
                     "
                 >
                     <template v-if="register?.source_ref.includes('interim')">
-                        The {{ year(register.as_of) }} register is interim:
-                        more voters register before the 2027 election.</template
+                        The {{ year(register.as_of) }} register is not final:
+                        more people can register before the 2027
+                        election.</template
                     >
                 </SourceNote>
                 <button
@@ -218,8 +219,8 @@ const compareSource = computed(() => [
                     {{ compareTitle }}
                 </h2>
                 <p class="mt-1 text-[14px] text-muted-ink">
-                    Each mark is one {{ LEVEL_NAME[level] }}. Slide along a line
-                    to read them.
+                    Each small mark is one {{ LEVEL_NAME[level] }}. Slide your
+                    finger along the marks to see which.
                 </p>
                 <div class="mt-4 flex flex-col gap-8">
                     <CompareStrip

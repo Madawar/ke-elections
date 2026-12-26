@@ -123,7 +123,7 @@ describe('the first-visit tour', () => {
         expect(button('Next')).toBeUndefined();
         expect(seen[0]).toContain('Find any county');
         expect(seen[1]).toContain('Tap a county, then tap again');
-        expect(seen[2]).toContain('Colour the map by who holds each seat');
+        expect(seen[2]).toContain('Leaders shows which party holds each seat');
         expect(seen[3]).toContain('Tap a party to show only its seats');
         expect(seen[4]).toContain("See the ward you're in.");
         expect(seen[4]).toContain(LOCATE_DETAIL);

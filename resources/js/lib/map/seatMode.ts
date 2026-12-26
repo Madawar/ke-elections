@@ -82,14 +82,25 @@ export function modeForFocus(
     return FALLBACK[bucket(level)];
 }
 
+/** The seat to start with under "Leaders": the first there is something to see of at this focus. */
+export const FIRST_SEAT: Record<MapLevel, SeatMode> = {
+    county: 'governor',
+    constituency: 'mca',
+    ward: 'mca',
+};
+export const firstSeat = (level: FocusLevel): SeatMode =>
+    FIRST_SEAT[bucket(level)];
+
 /**
  * Where a chip leads when its seat is held above the focus: the level to step up to, or null when
- * the chip shows at the focus level as it is.
+ * the chip shows at the focus level as it is. The census is by county, so its chip leads there.
  */
 export function chipStepUp(
     level: FocusLevel,
     mode: ColourKey,
 ): 'county' | 'constituency' | null {
+    if (mode === 'population')
+        return DEPTH[bucket(level)] > 0 ? 'county' : null;
     if (!isSeat(mode)) return null;
     const seatLevel = seatModeLevel(mode);
     return DEPTH[seatLevel] < DEPTH[bucket(level)]

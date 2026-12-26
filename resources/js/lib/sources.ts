@@ -53,7 +53,7 @@ export function sourceGroups(
             title: `Registered voters, ${register.as_of.slice(0, 4)}`,
             publisher: 'IEBC',
             date: `As of ${formatAsOf(register.as_of)}`,
-            about: `Voters in every ward${register.groups ? ', by sex and age band' : ''}. Constituency and county figures add up the wards.${interim ? ' It is an interim register: more voters register before the 2027 election.' : ''}`,
+            about: `Voters in every ward${register.groups ? ', by sex and age group' : ''}. For constituencies and counties we add their wards together.${interim ? ' This register is not final: more people can register before the 2027 election.' : ''}`,
             links: [
                 {
                     title: 'Voter registration statistics by ward',
@@ -85,8 +85,8 @@ export function sourceGroups(
             id: 'census',
             title: 'Population and households',
             publisher: 'Kenya National Bureau of Statistics (KNBS)',
-            date: `Census night, ${formatAsOf(census.census_date)}`,
-            about: 'People by sex, households, land area and people per square kilometre. The census is published by county only, not by constituency or ward.',
+            date: `Counted on the night of ${formatAsOf(census.census_date)}`,
+            about: 'How many people live in each county, how many of them are women and men, how many homes there are, and how big the county is. The results are given for whole counties, not for constituencies or wards.',
             links: [
                 {
                     title: '2019 Kenya Population and Housing Census, Volume I',

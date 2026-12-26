@@ -170,7 +170,7 @@ describe('measures', () => {
 
     it('names both registers, and people who moved, beside a change', () => {
         expect(measureSource(NOW, 'voters')).toBe(
-            'Source: IEBC, voter registration statistics, as of 8 December 2026.',
+            'Source: IEBC, voters’ register, as of 8 December 2026.',
         );
         expect(measureSource(NOW, 'growth')).toContain('23 June 2022');
         expect(measureSource(NOW, 'growth')).toContain('moved');
@@ -219,15 +219,18 @@ describe('steps', () => {
 
     it('labels the steps in plain words', () => {
         expect(classLabels([220000, 330000])).toEqual([
-            'Under 220,000',
+            'Fewer than 220,000',
             '220,000 to 329,999',
             '330,000 or more',
         ]);
-        expect(classLabels([12, 14], true)).toEqual([
-            'Under 12%',
-            '12% to under 14%',
-            '14% or more',
+        expect(classLabels([34, 38], { percent: true })).toEqual([
+            'Less than 34%',
+            '34% to 37.9%',
+            '38% or more',
         ]);
+        expect(
+            classLabels([12, 14], { percent: true, change: true, falls: true }),
+        ).toEqual(['Up less than 12%, or down', 'Up 12% to 13.9%', 'Up 14% or more']);
     });
 });
 
@@ -273,13 +276,17 @@ describe('colouring and legend', () => {
             noData: '#eee',
         });
         const legend = buildStatLegend(STATS, c, null);
-        expect(legend.title).toBe('Registered voters by county, 2022');
+        expect(legend.title).toBe('Registered voters in each county, 2022');
         expect(legend.chipLabel).toBe('Registered voters, 2022');
         expect(legend.rows.map((r) => r.colour)).toEqual([...c.ramp]);
         expect(legend.rows.every((r) => r.count === undefined)).toBe(true);
         expect(legend.note).toContain('as of 23 June 2022');
-        expect(legend.note).toContain('Each figure adds up its wards.');
-        expect(legend.note).toContain('abroad or in prisons');
+        // What the colours mean is said first and plainly; the note is the source alone.
+        expect(legend.lead).toContain('Darker means more voters.');
+        expect(buildStatLegend(STATS, c, null, 'dark').lead).toContain(
+            'Lighter means more voters.',
+        );
+        expect(legend.note).toMatch(/^Source: [^.]+\.$/);
 
         const pop = buildStatLegend(
             STATS,
@@ -287,12 +294,12 @@ describe('colouring and legend', () => {
                 name: 'light',
                 noData: '#eee',
             }),
-            'Nairobi City',
+            { name: 'Nairobi City', level: 'county' },
         );
         expect(pop.title).toBe(
-            'Population by county, 2019 census: Nairobi City',
+            'Population in Nairobi City, 2019 census',
         );
-        expect(pop.note).toContain('census night 24 August 2019');
+        expect(pop.note).toContain('night of 24 August 2019');
     });
 
     it('keys a change with both years, in percent steps', () => {
@@ -304,10 +311,10 @@ describe('colouring and legend', () => {
         const c = statColouring(stats, 'growth', null, LIGHT);
         const legend = buildStatLegend(stats, c, null);
         expect(legend.title).toBe(
-            'Change in registered voters by county, 2022 to 2026',
+            'Change in voters in each county, 2022 to 2026',
         );
-        expect(legend.rows[0].label).toMatch(/^Under \d+%$/);
-        expect(legend.note).toContain('moved from one place to another');
+        expect(legend.rows[0].label).toMatch(/^Up less than \d+%/);
+        expect(legend.note).toContain('people who moved their vote to a new place');
         expect(legend.note).toContain('as of 8 December 2026');
     });
 });

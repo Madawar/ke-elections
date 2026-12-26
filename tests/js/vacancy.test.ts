@@ -192,7 +192,7 @@ describe('the map, its legend and the Places list', () => {
             ['ODM', 3],
             ['UDA', 2],
         ]);
-        expect(l.note).toMatch(/^1 seat is vacant\. Elected 2022/);
+        expect(l.note).toMatch(/^1 seat is vacant\. Winners of the 2022 election/);
         // A place with no vacancy says nothing about them.
         expect(
             buildLegend(seats, 'mca', scope('constituency', 289), []).note,
@@ -220,7 +220,7 @@ describe('the map, its legend and the Places list', () => {
             level: 'ward' as const,
             within: { level: 'constituency' as const, code: 290 },
             query: '',
-            party: '',
+            parties: [] as string[],
             sort: 'name' as const,
             reversed: false,
         };
@@ -232,7 +232,7 @@ describe('the map, its legend and the Places list', () => {
         expect(
             listPlaces(
                 { index, seats, stats: EMPTY_STATS },
-                { ...filter, party: 'ODM' },
+                { ...filter, parties: ['ODM'] },
             ).rows.map((r) => r.unit.c),
         ).toEqual(
             [1445, 1447, 1448].sort((a, b) => {
@@ -241,13 +241,15 @@ describe('the map, its legend and the Places list', () => {
             }),
         );
         expect(
-            partyOptions(index, seats, 'ward', filter.within).map((o) => [
+            partyOptions(index, seats, filter).map((o) => [
                 o.abbrev,
                 o.count,
             ]),
         ).toEqual([
             ['ODM', 3],
             ['UDA', 2],
+            // The vacant seat can be found too, last and under its own name.
+            ['VACANT', 1],
         ]);
     });
 });
