@@ -1,7 +1,7 @@
 # Roadmap and open decisions
 
-Last updated 2026-12-26, when v0.7.0 (a record of every party, vacant seats, voters as circles, and the
-watch on official pages) was released. This is the committed record of what comes next.
+Last updated 2026-12-26, when v0.8.0 (leaders or voters above the map, the full table, filters made for
+phones, plain words, and kept copies of IEBC's documents) was released. This is the committed record of what comes next.
 Local execution ledgers are gitignored and deleted when a feature finishes.
 
 ## Done on develop
@@ -73,6 +73,9 @@ Local execution ledgers are gitignored and deleted when a feature finishes.
   where the scheduler runs. What it cannot see (governors, wards, court rulings) and the dates to come
   back on are in `docs/research/monitor/README.md`.
   - **To do on 12 January 2027:** import Migwani's new MCA once the winner is gazetted.
+- **Leaders or voters, the full table and filters made for phones** (v0.8.0): the number views moved out
+  of the map settings, the legend opens a sortable table, and every legend and note is in plain words.
+  - **Kept copies:** IEBC's documents are in `data/sources/iebc/`; add each new one that is cited.
 
 ## Queue, in order (owner priorities as of 2026-11-27)
 1. **All eight share formats.** The owner said, 2026-11-27: "I loved all."

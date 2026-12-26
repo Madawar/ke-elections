@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.8.0, 26 December 2026
 
 ### Voters, out in the open
 - **Leaders or Voters:** a switch above the map goes between who holds each seat and how many voters each
