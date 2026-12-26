@@ -1,5 +1,26 @@
 # Changelog
 
+## Unreleased
+
+### Sharing, one screen for every picture
+- **Picture first:** "Share a picture" opens one screen everywhere, with the picture large and a row of the
+  others for the same place. A swipe goes to the next. Each shape says where it belongs: chats, feeds,
+  status or X. The headline and the text to post are under "Change the words".
+- **A county in four pictures:** its seats, its leaders, its MPs and its MCAs are made in one go, to post as
+  a set people swipe through.
+- **New pictures of places:** two counties or constituencies side by side, with any other place picked from
+  a list; every county drawn the same size; the voters and people maps; who sits in Parliament; and what
+  has changed since 2022, with "was" and "now" for every seat.
+- **New pictures of elections:** each presidential result since 2013, for Kenya or a county, with every
+  candidate and what the court decided; and who says they are standing in 2027, by first name.
+- **New pictures of the Handbook:** the key dates, the six ballot papers, and the steps at the polling station.
+- **Links with a picture:** a link to a county, constituency, ward or party shows who represents it, or the
+  seats it holds, in WhatsApp, Facebook and X. The server draws it, and needs PHP's GD with FreeType; without
+  that, links show the site's own picture as before.
+- **The table as a file:** "Download" saves the full table for a spreadsheet, as it is filtered and sorted,
+  with IEBC codes, sources and dates.
+- The footer of some cards with long source lines ran past the bottom edge. It now fits.
+
 ## 0.8.0, 26 December 2026
 
 ### Voters, out in the open

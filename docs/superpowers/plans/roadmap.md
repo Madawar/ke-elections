@@ -80,7 +80,14 @@ Local execution ledgers are gitignored and deleted when a feature finishes.
 ## Queue, in order (owner priorities as of 2026-11-27)
 1. **All eight share formats.** The owner said, 2026-11-27: "I loved all."
    - **Done in v0.4.0:** formats 1, 5, 6 and 8 (`2026-11-27-share-formats.md`).
-   - **Next:** 4 (equal-size county tiles), 7 (side by side), 3 (county carousel, slides 1–4).
+   - **Built after v0.8.0, not released yet:** 4 (equal-size county tiles), 7 (side by side), 3 (county carousel,
+     slides 1–4) and 2 (what changed since 2022), so all eight exist. With them came one share screen
+     for every card, cards for the voters maps, Parliament, past presidential results, the 2027 race and the
+     Handbook, link pictures drawn on the server (`app/Support/LinkPicture.php`), and the table as a CSV.
+     - **A new card is one file** in `lib/export/sheets/`, made with the drawing kit (`lib/export/sheet.ts`).
+       `tests/js/export/sheets.test.ts` lays it out for every place and shape.
+     - **Which cards a place offers** is decided in `lib/export/shareLists.ts` only.
+     - **Left:** carousel slide 5, and a card of the census figures.
    - **Mock-ups:** https://claude.ai/artifact/MGTqRFYdds6L2ZTqriusnj
    - **Order:**
      - After the leaders branch, because format 1 reuses `leadersFor()`: 1 (who represents this
