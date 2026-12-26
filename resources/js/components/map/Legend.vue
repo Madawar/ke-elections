@@ -2,7 +2,9 @@
 // The map legend box: its heading, the "Leaders here" strip, the rows (LegendRows.vue: a bar chart
 // with counts, a plain key without), and the source, "Show all" and "Share this view" under them.
 // In the MCA view with MP outlines it has two lists: "MPs (outline)" and "MCAs (fill)".
-import { computed, useId } from 'vue';
+// On a phone the open box would cover the map it explains, so closed it is a strip instead: the
+// parties side by side, to read as a key and to press as a filter with the map still in view.
+import { computed, nextTick, ref, useId } from 'vue';
 import CircleKey from './CircleKey.vue';
 import LeadersStrip from './LeadersStrip.vue';
 import LegendRows from './LegendRows.vue';
@@ -18,6 +20,8 @@ const props = defineProps<{
     maxHeight?: string;
     /** The short name on the collapsed chip, such as "MP seats" (defaults to the title). */
     chipLabel?: string;
+    /** What the colours or circles mean, in plain words under the heading. */
+    lead?: string;
     rows: LegendRow[];
     note?: string;
     /** The same note with its sources as links, when it has them. */
@@ -26,6 +30,10 @@ const props = defineProps<{
     highlighted?: string[];
     /** Some highlight is on (even one no row stands for): shows "Show all". */
     filtered?: boolean;
+    /** Closed, show the parties as a strip (a phone). */
+    strip?: boolean;
+    /** Offer "See the full table": every place behind the map, in a sortable table. */
+    table?: boolean;
     /** Offer "Share this view" (any seat colouring). */
     shareable?: boolean;
     /** Make "Share this view" stand out: parties are highlighted or a unit is focused. */
@@ -59,6 +67,8 @@ const emit = defineEmits<{
     clear: [];
     /** "Share this view": make a social image of the map as it is now. */
     share: [];
+    /** "See the full table". */
+    table: [];
     /** A row's "Party details" button: open that party's profile (its abbreviation). */
     party: [abbrev: string];
     /** A name in "Leaders here" was pressed: show that person in the panel. */
@@ -71,7 +81,23 @@ const emit = defineEmits<{
 const open = defineModel<boolean>('open', { default: true });
 const uid = useId();
 
-// The collapsed chip shows the first few colours, largest first.
+// The collapsed chip shows the first few colours, largest first. Steps are shown whole, in their
+// own order, between the words for their two ends.
+const steps = computed(
+    () =>
+        props.rows.length > 1 &&
+        props.rows.every((r) => r.key.startsWith('step-')),
+);
+const isOn = (key: string) => props.highlighted?.includes(key) ?? false;
+const stripEl = ref<HTMLElement | null>(null);
+/** A party of the strip was pressed: one cut off at the edge comes into view. */
+async function toggleInStrip(key: string) {
+    emit('toggle', key);
+    await nextTick();
+    stripEl.value
+        ?.querySelector(`[data-strip-key="${key}"]`)
+        ?.scrollIntoView?.({ inline: 'nearest', block: 'nearest' });
+}
 const hasBars = computed(() => props.rows.some((r) => r.count !== undefined));
 const sorted = computed(() =>
     hasBars.value
@@ -87,6 +113,130 @@ const sorted = computed(() =>
 
 <template>
     <div
+        v-if="!open && strip"
+        data-legend-strip
+        class="flex max-w-full flex-wrap items-center gap-1.5 text-[13px] text-ink"
+    >
+        <!-- With parties picked: the way back, and the table of just their seats. -->
+        <div v-if="filtered" class="flex w-full gap-1.5">
+            <button
+                type="button"
+                data-strip-clear
+                data-onboarding="legend-clear"
+                class="flex min-h-11 items-center rounded-md border border-ink bg-ink px-3 font-medium text-surface shadow-sm"
+                @click="emit('clear')"
+            >
+                Show all
+            </button>
+            <button
+                v-if="table"
+                type="button"
+                data-strip-table
+                class="flex min-h-11 items-center rounded-md border border-hairline bg-surface px-3 font-medium shadow-sm"
+                @click="emit('table')"
+            >
+                See these in a table
+            </button>
+        </div>
+        <button
+            type="button"
+            class="flex min-h-11 shrink-0 items-center gap-2 rounded-md border border-hairline bg-surface px-3 text-left font-semibold shadow-sm [word-spacing:0.12em]"
+            :class="hasBars ? '' : 'min-w-0 shrink'"
+            aria-expanded="false"
+            @click="open = true"
+        >
+            <svg
+                v-if="circles"
+                width="30"
+                height="16"
+                class="shrink-0 fill-muted-ink"
+                aria-hidden="true"
+            >
+                <circle cx="8" cy="8" r="7.5" />
+                <circle cx="21" cy="11" r="4.5" />
+                <circle cx="28" cy="13.5" r="2" />
+            </svg>
+            <span class="min-w-0">
+                <span class="block leading-tight">{{ chipLabel ?? title }}</span>
+                <span
+                    v-if="steps"
+                    data-strip-steps
+                    class="mt-0.5 flex items-center gap-1.5 text-[12px] leading-tight font-normal"
+                >
+                    Less
+                    <span class="flex" aria-hidden="true">
+                        <span
+                            v-for="r in rows"
+                            :key="r.key"
+                            class="h-2.5 w-4"
+                            :style="{ background: r.colour }"
+                        />
+                    </span>
+                    More
+                </span>
+            </span>
+            <svg viewBox="0 0 12 12" class="size-3 shrink-0" aria-hidden="true">
+                <path
+                    d="M2 7.5 6 4l4 3.5"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.6"
+                />
+            </svg>
+        </button>
+        <div
+            v-if="hasBars"
+            ref="stripEl"
+            role="group"
+            aria-label="Show only these parties"
+            data-legend-parties
+            class="flex min-w-0 flex-1 gap-1.5 overflow-x-auto overscroll-x-contain [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
+            <button
+                v-for="r in sorted"
+                :key="r.key"
+                type="button"
+                :data-strip-key="r.key"
+                :aria-pressed="isOn(r.key)"
+                :aria-label="`${r.name ?? r.label}: ${r.count}. Show only these`"
+                class="flex min-h-11 shrink-0 items-center gap-1.5 rounded-md border bg-surface px-2.5 shadow-sm"
+                :class="
+                    isOn(r.key)
+                        ? 'border-ink font-semibold ring-1 ring-ink ring-inset'
+                        : 'border-hairline'
+                "
+                @click="toggleInStrip(r.key)"
+            >
+                <span
+                    class="size-3 rounded-[2px] border border-hairline"
+                    :style="{ background: r.colour }"
+                    aria-hidden="true"
+                />
+                {{ r.label }}
+                <span class="text-muted-ink tabular-nums">{{ r.count }}</span>
+            </button>
+            <button
+                v-if="table && !filtered"
+                type="button"
+                data-strip-table
+                class="flex min-h-11 shrink-0 items-center rounded-md border border-hairline bg-surface px-3 font-medium shadow-sm"
+                @click="emit('table')"
+            >
+                Table
+            </button>
+        </div>
+        <button
+            v-if="table && !hasBars"
+            type="button"
+            data-strip-table
+            class="flex min-h-11 shrink-0 items-center rounded-md border border-hairline bg-surface px-3 font-medium shadow-sm"
+            @click="emit('table')"
+        >
+            Table
+        </button>
+    </div>
+    <div
+        v-else
         class="flex flex-col rounded-md border border-hairline bg-surface text-[13px] text-ink shadow-sm"
         :class="open ? 'w-80 max-w-[calc(100vw-1.5rem)]' : 'max-w-[16rem]'"
         :style="open && maxHeight ? { maxHeight } : undefined"
@@ -138,6 +288,9 @@ const sorted = computed(() =>
             </svg>
         </button>
         <div v-if="open" class="min-h-0 flex-1 overflow-y-auto px-3 pb-1">
+            <p v-if="lead" data-legend-lead class="pb-2 text-[14px] leading-snug">
+                {{ lead }}
+            </p>
             <button
                 v-if="sized != null"
                 type="button"
@@ -147,7 +300,7 @@ const sorted = computed(() =>
                 class="flex min-h-11 w-full items-center justify-between gap-3 text-left text-[14px]"
                 @click="emit('size', !sized)"
             >
-                Size by registered voters
+                Show as circles, sized by voters
                 <span
                     class="flex h-6 w-10 shrink-0 items-center rounded-full border border-ink p-[3px]"
                     :class="sized ? 'justify-end bg-ink' : ''"
@@ -158,8 +311,9 @@ const sorted = computed(() =>
                 /></span>
             </button>
             <p v-if="sized" class="pb-1.5" data-size-note>
-                Colour is the party that holds the seat. Size is every
-                registered voter in the place, not votes for that party.
+                The colour is the party that holds the seat. A bigger circle
+                means more registered voters there. It does not mean more votes
+                for that party.
             </p>
             <CircleKey
                 v-if="circles"
@@ -225,28 +379,45 @@ const sorted = computed(() =>
         </div>
         <!-- Outside the scrolling rows, so the source, "Show all" and "Share this view" stay in view when the legend is capped -->
         <div
-            v-if="open && (filtered || note || shareable)"
+            v-if="open && (filtered || note || shareable || table)"
             class="shrink-0 px-3 pb-2"
         >
             <div
-                v-if="filtered || shareable"
-                class="flex items-center justify-between gap-2"
+                v-if="filtered || shareable || table"
+                class="flex flex-wrap items-center gap-2"
             >
                 <button
                     v-if="filtered"
                     type="button"
                     data-onboarding="legend-clear"
-                    class="min-h-11 text-[14px] underline underline-offset-4"
+                    class="min-h-11 w-full text-left text-[14px] underline underline-offset-4"
                     @click="emit('clear')"
                 >
                     Show all
+                </button>
+                <button
+                    v-if="table"
+                    type="button"
+                    data-open-table
+                    class="flex min-h-11 flex-auto items-center justify-center gap-2 rounded-md border border-ink px-3 text-[14px] font-medium hover:bg-ground"
+                    @click="emit('table')"
+                >
+                    <svg viewBox="0 0 16 16" class="size-4" aria-hidden="true">
+                        <path
+                            d="M1.8 2.8h12.4v10.4H1.8zM1.8 6.3h12.4M1.8 9.8h12.4M6.6 6.3v6.9"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.3"
+                        />
+                    </svg>
+                    See the full table
                 </button>
                 <button
                     v-if="shareable"
                     type="button"
                     data-share-view
                     data-onboarding="share-view"
-                    class="ml-auto flex min-h-11 items-center rounded-md px-3 text-[14px] font-medium"
+                    class="flex min-h-11 flex-auto items-center justify-center rounded-md px-3 text-[14px] font-medium"
                     :class="
                         shareEmphasis
                             ? 'bg-ink text-surface'

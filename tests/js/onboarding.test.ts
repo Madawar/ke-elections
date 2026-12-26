@@ -50,7 +50,7 @@ describe('the tour steps', () => {
             'Tap a county, then tap again to go deeper. Use Back to step out.',
         );
         expect(text[2]).toBe(
-            'Colour the map by who holds each seat: Governor, Senator, Woman Rep, MP or MCA.',
+            'Leaders shows which party holds each seat. Voters shows how many voters each place has.',
         );
         expect(text[3]).toBe(
             'Tap a party to show only its seats. Tap more than one to compare.',

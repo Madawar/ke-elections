@@ -50,11 +50,11 @@ const change = computed(() => {
 const young = computed(() => measure('youth'));
 const votersNote = computed(() => [
     ...measureSourceParts(props.stats, change.value ? 'growth' : 'voters'),
-    ...(props.unit.l === 'ward' ? [] : [' The total adds up its wards.']),
+    ...(props.unit.l === 'ward' ? [] : [' The total is all its wards added together.']),
 ]);
 const censusNote = computed(() => [
     ...measureSourceParts(props.stats, 'population'),
-    ' Households leave out people in institutions, hotels and travelling.',
+    ' The household figures leave out people who were in institutions, in hotels or travelling that night.',
 ]);
 const decimal = (n: number) =>
     n.toLocaleString('en-GB', {
@@ -127,11 +127,11 @@ const decimal = (n: number) =>
                 <dd class="py-0.5 text-right text-muted-ink tabular-nums">
                     {{ fmt(census.intersex) }}
                 </dd>
-                <dt class="py-0.5">Households</dt>
+                <dt class="py-0.5">Homes (households)</dt>
                 <dd class="py-0.5 text-right tabular-nums">
                     {{ fmt(census.households) }}
                 </dd>
-                <dt class="py-0.5">Average household size</dt>
+                <dt class="py-0.5">People in a home, on average</dt>
                 <dd class="py-0.5 text-right tabular-nums">
                     {{ decimal(census.average_household_size) }}
                 </dd>
@@ -139,7 +139,7 @@ const decimal = (n: number) =>
                 <dd class="py-0.5 text-right tabular-nums">
                     {{ decimal(census.land_area_sq_km) }} sq km
                 </dd>
-                <dt class="py-0.5">People per sq km</dt>
+                <dt class="py-0.5">People per square km</dt>
                 <dd class="py-0.5 text-right tabular-nums">
                     {{ fmt(census.density_per_sq_km) }}
                 </dd>

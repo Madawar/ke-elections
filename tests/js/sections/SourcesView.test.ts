@@ -20,7 +20,7 @@ describe('the list of sources', () => {
             title: 'Registered voters, 2026',
             date: 'As of 8 December 2026',
         });
-        expect(by.register.about).toContain('interim');
+        expect(by.register.about).toContain('not final');
         expect(by.register.links[0].url).toBe(REGISTER.voters!.source_url);
         expect(by['register-before'].links[0].url).toBe(
             REGISTER.voters!.previous!.source_url,
@@ -93,7 +93,7 @@ describe('a figure’s source line', () => {
         ]);
         expect(w.text()).toBe(measureSource(REGISTER, 'growth'));
         expect(partsText(measureSourceParts(REGISTER, 'population'))).toMatch(
-            /^Source: KNBS.*census night 24 August 2019\.$/,
+            /^Source: KNBS, 2019 census, counted on the night of 24 August 2019\.$/,
         );
     });
 });

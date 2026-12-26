@@ -171,7 +171,7 @@ describe('buildLegend', () => {
     it('cites the source and the as-of date, and says when a seat has no holder yet', () => {
         // The source is where the counted holders' records come from (this fixture: example.org).
         expect(buildLegend(seats, 'mp', null, [], '9 August 2022').note).toBe(
-            'Elected 2022, with changes since. Source: example.org, as of 9 August 2022',
+            'Winners of the 2022 election, with later changes. Source: example.org, as of 9 August 2022',
         );
         expect(buildLegend(seats, 'mp', null, []).note).not.toContain('as of');
         expect(buildLegend(seats, 'senator', null, []).note).toMatch(
@@ -247,50 +247,41 @@ describe('buildProvinceLegend', () => {
 });
 
 describe('settingsCount (the layers button badge)', () => {
-    const { members } = buildLegend(seats, 'mp', null, []);
+    const usual = {
+        provinces: false,
+        mpOutlines: true,
+        overlays: ['towns'],
+        usual: ['towns'],
+    };
 
-    it('counts the colouring and each pressed row, with Other as one press', () => {
-        expect(settingsCount('none', null)).toBe(0);
-        expect(settingsCount('mp', buildLegend(seats, 'mp', null, []))).toBe(1);
-        const other = toggleParty(members, [], 'other');
-        // Two parties are folded into Other parties, but the person pressed one row.
-        expect(other).toHaveLength(2);
-        expect(settingsCount('mp', buildLegend(seats, 'mp', null, other))).toBe(
-            2,
-        );
-        const two = toggleParty(members, other, 'A1');
-        expect(settingsCount('mp', buildLegend(seats, 'mp', null, two))).toBe(
-            3,
-        );
+    it('counts what is not as it comes: the tint, the outlines, each overlay', () => {
+        expect(settingsCount(usual)).toBe(0);
+        expect(settingsCount({ ...usual, provinces: true })).toBe(1);
+        expect(settingsCount({ ...usual, mpOutlines: false })).toBe(1);
+        expect(settingsCount({ ...usual, overlays: [] })).toBe(1);
+        expect(
+            settingsCount({ ...usual, overlays: ['polling-stations'] }),
+        ).toBe(2);
     });
 });
 
 describe('legendOpenAfterSelect', () => {
-    const from = (
-        open: boolean,
-        desktop: boolean,
-        wasFocused: boolean,
-        focusing: boolean,
-    ) => legendOpenAfterSelect(open, { desktop, wasFocused, focusing });
+    const from = (open: boolean, desktop: boolean, focusing: boolean) =>
+        legendOpenAfterSelect(open, { desktop, focusing });
 
-    it('keeps the legend as it is, open by default, when a unit is first focused on desktop', () => {
-        expect(from(true, true, false, true)).toBe(true);
-        // ... and respects a person who collapsed it.
-        expect(from(false, true, false, true)).toBe(false);
+    it('leaves the legend as the person set it, on desktop, while a unit is focused', () => {
+        expect(from(true, true, true)).toBe(true);
+        expect(from(false, true, true)).toBe(false);
     });
 
-    it('collapses the legend to its chip when a unit is first focused on a phone', () => {
-        expect(from(true, false, false, true)).toBe(false);
+    it('opens it again on desktop, back at all of Kenya', () => {
+        expect(from(false, true, false)).toBe(true);
     });
 
-    it('leaves it as the person set it while moving between units', () => {
-        expect(from(true, true, true, true)).toBe(true);
-        expect(from(false, true, true, true)).toBe(false);
-    });
-
-    it('opens it on desktop, and keeps it collapsed on a phone, back at all of Kenya', () => {
-        expect(from(false, true, true, false)).toBe(true);
-        expect(from(false, false, true, false)).toBe(false);
+    it('closes it to its strip on a phone, wherever the person goes', () => {
+        expect(from(true, false, true)).toBe(false);
+        expect(from(true, false, false)).toBe(false);
+        expect(from(false, false, false)).toBe(false);
     });
 });
 
@@ -319,17 +310,17 @@ describe('the legend’s source line', () => {
 
     it('names where the counted holders’ records come from: gazette notices, then any other site', () => {
         expect(note(data, 'governor', null, [])).toBe(
-            'Elected 2022, with changes since. Source: IEBC gazette notices and the-star.co.ke',
+            'Winners of the 2022 election, with later changes. Source: IEBC gazette notices and the-star.co.ke',
         );
     });
 
     it('covers only the holders in scope', () => {
         expect(
             note(data, 'governor', { codes: new Set([1, 2]), unitName: 'X' }, []),
-        ).toBe('Elected 2022, with changes since. Source: IEBC gazette notices');
+        ).toBe('Winners of the 2022 election, with later changes. Source: IEBC gazette notices');
         expect(
             note(data, 'governor', { codes: new Set([12]), unitName: 'Meru' }, []),
-        ).toBe('Elected 2022, with changes since. Source: the-star.co.ke');
+        ).toBe('Winners of the 2022 election, with later changes. Source: the-star.co.ke');
     });
 
     it('also names the sources of what else the box shows: the leaders strip, the MP outlines', () => {
@@ -343,7 +334,7 @@ describe('the legend’s source line', () => {
                 ['https://www.parliament.go.ke/x'],
             ),
         ).toBe(
-            'Elected 2022, with changes since. Source: IEBC gazette notices and parliament.go.ke, as of 16 July 2026',
+            'Winners of the 2022 election, with later changes. Source: IEBC gazette notices and parliament.go.ke, as of 16 July 2026',
         );
     });
 

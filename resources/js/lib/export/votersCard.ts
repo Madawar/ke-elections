@@ -132,7 +132,7 @@ export function votersNote(
                 : `${fmt(Math.abs(more))} ${more > 0 ? 'more' : 'fewer'} than in ${then.year} (${card.change}).`,
         );
     }
-    if (card.interim) lines.push('The register is interim.');
+    if (card.interim) lines.push('This register is not final.');
     if (card.others)
         lines.push(
             `${fmt(card.others)} listed as others ${card.others === 1 ? 'is' : 'are'} not drawn.`,

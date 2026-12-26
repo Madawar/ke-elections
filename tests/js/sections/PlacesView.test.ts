@@ -1,5 +1,5 @@
-import { mount } from '@vue/test-utils';
-import { describe, expect, it, vi } from 'vitest';
+import { flushPromises, mount } from '@vue/test-utils';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 import PlacesView from '@/components/places/PlacesView.vue';
 import { EMPTY_SEATS, type Holder, type SeatsData } from '@/lib/seats';
@@ -56,18 +56,31 @@ const SEATS: SeatsData = {
 const view = (stats = REGISTER) =>
     mount(PlacesView, {
         props: { index, seats: SEATS, stats, focus: null },
+        attachTo: document.body,
     });
 type View = ReturnType<typeof view>;
 const names = (w: View) =>
     w.findAll('[data-places] li').map((li) => li.find('button').text());
 const count = (w: View) => w.get('[data-count]').text();
-const filters = async (w: View) => {
-    await w.get('[data-filters]').trigger('click');
+/** The open list of choices: it is drawn at the end of the page. */
+const choice = (value: string) =>
+    document.querySelector<HTMLElement>(`[data-picker] [data-pick="${value}"]`);
+const press = async (el: Element | null) => {
+    expect(el).not.toBeNull();
+    (el as HTMLElement).click();
+    await flushPromises();
 };
-const field = (w: View, name: string) => {
-    const el = w.get(`[data-filter="${name}"]`);
-    return el.element.tagName === 'SELECT' ? el : el.get('select');
+const choose = async (w: View, filter: string, value: string) => {
+    if (!document.querySelector('[data-picker]'))
+        await w.get(`[data-filter="${filter}"]`).trigger('click');
+    await flushPromises();
+    await press(choice(value));
 };
+const done = () => press(document.querySelector('[data-picker-done]'));
+const button = (w: View, filter: string) => w.get(`[data-filter="${filter}"]`);
+afterEach(() => {
+    document.body.innerHTML = '';
+});
 
 describe('PlacesView', () => {
     it('starts with the counties, by voters', () => {
@@ -77,38 +90,79 @@ describe('PlacesView', () => {
         expect(names(w)[0]).toContain('2,690,221');
     });
 
-    it('narrows to a county’s wards, then to one party, and takes each filter off again', async () => {
+    it('narrows to a county’s wards, then to one party, and takes both off again', async () => {
         const w = view();
+        // A county is not inside anything: there is no place to choose.
+        expect(w.find('[data-filter="area"]').exists()).toBe(false);
         await w.get('[data-level="ward"]').trigger('click');
         expect(count(w)).toContain('1,450 wards');
-        await filters(w);
-        await field(w, 'county').setValue('47');
+        expect(button(w, 'area').text()).toBe('All of Kenya');
+        await choose(w, 'area', 'county-47');
         expect(count(w)).toContain('85 wards');
-        await field(w, 'party').setValue('UDA');
+        expect(button(w, 'area').text()).toBe('Nairobi City');
+        expect(button(w, 'area').attributes('data-on')).toBe('true');
+        await choose(w, 'party', 'UDA');
+        // Another party can be added: the list stays open, and says what is left.
+        expect(
+            document.querySelector('[data-picker-done]')?.textContent,
+        ).toContain('Show 1 ward');
+        await done();
+        expect(document.querySelector('[data-picker]')).toBeNull();
         expect(names(w)).toHaveLength(1);
         expect(names(w)[0]).toContain('Hospital');
-        await w.get('[data-active="party"]').trigger('click');
-        expect(count(w)).toContain('85 wards');
+        await w.get('[data-clear-filters]').trigger('click');
+        expect(count(w)).toContain('1,450 wards');
+        expect(w.find('[data-clear-filters]').exists()).toBe(false);
+    });
+
+    it('takes more than one party', async () => {
+        const w = view();
+        await choose(w, 'party', 'ODM');
+        expect(names(w)).toHaveLength(1);
+        await choose(w, 'party', 'UDA');
+        expect(names(w)).toHaveLength(2);
+        expect(button(w, 'party').text()).toBe('ODM, UDA');
+        await choose(w, 'party', 'ODM');
+        expect(button(w, 'party').text()).toBe('UDA');
     });
 
     it('keeps a party that still holds a seat in the new list, and drops one that does not', async () => {
         const w = view();
-        await filters(w);
-        await field(w, 'party').setValue('ODM');
+        await choose(w, 'party', 'ODM');
+        await done();
         await w.get('[data-level="constituency"]').trigger('click');
-        expect(w.find('[data-active="party"]').exists()).toBe(true);
+        expect(button(w, 'party').text()).toBe('ODM');
         expect(names(w)).toHaveLength(1);
         await w.get('[data-level="ward"]').trigger('click');
-        expect(w.find('[data-active="party"]').exists()).toBe(false);
+        expect(button(w, 'party').text()).toBe('Any party');
         expect(count(w)).toContain('1,450 wards');
     });
 
     it('orders by any figure, and turns the order round', async () => {
         const w = view();
-        await field(w, 'sort').setValue('growth');
+        await choose(w, 'sort', 'growth');
         expect(names(w)[0]).toContain('Bomet');
-        await w.get('[data-order]').trigger('click');
+        expect(button(w, 'sort').attributes('aria-label')).toBe(
+            'Sorted by Change since 2022, highest first',
+        );
+        await button(w, 'sort').trigger('click');
+        await flushPromises();
+        await press(document.querySelector('[data-order="reversed"]'));
         expect(names(w)[0]).toContain('Nyeri');
+    });
+
+    it('goes back to the voters when a level has no such figure', async () => {
+        const w = view();
+        await choose(w, 'sort', 'population');
+        await w.get('[data-level="ward"]').trigger('click');
+        expect(button(w, 'sort').text()).toBe('Registered voters');
+    });
+
+    it('shows the figure on the map', async () => {
+        const w = view();
+        await choose(w, 'sort', 'youth');
+        await w.get('[data-show-on-map]').trigger('click');
+        expect(w.emitted('showOnMap')).toEqual([['youth', 'county']]);
     });
 
     it('filters as a name is typed, and hands over the place that is pressed', async () => {

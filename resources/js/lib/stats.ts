@@ -82,15 +82,15 @@ export type MeasureKey =
     | 'population'
     | 'density'
     | 'household';
-/** The measures the map can be coloured by. */
+/** The measures the map can show, each a chip under "Voters" (SeatChips.vue), in that order. */
 export type StatKey = Extract<
     MeasureKey,
     'voters' | 'growth' | 'youth' | 'population'
 >;
 export const STAT_KEYS: readonly StatKey[] = [
     'voters',
-    'growth',
     'youth',
+    'growth',
     'population',
 ];
 export const isStatKey = (k: string): k is StatKey =>
@@ -98,35 +98,71 @@ export const isStatKey = (k: string): k is StatKey =>
 
 interface Measure {
     label: string;
+    /** What the number is, in one line anyone can read. */
+    about: string;
+    /** Its heading over a column of the table, which has room for few words. */
+    column: string;
     kind: 'count' | 'percent' | 'decimal';
     /** A change, so it is written with its sign. */
     signed?: boolean;
     from: 'register' | 'census';
 }
 export const MEASURES: Record<MeasureKey, Measure> = {
-    voters: { label: 'Registered voters', kind: 'count', from: 'register' },
+    voters: {
+        label: 'Registered voters',
+        about: 'People on IEBC’s list of voters',
+        column: 'Voters',
+        kind: 'count',
+        from: 'register',
+    },
     added: {
         label: 'Voters added since 2022',
+        about: 'How many more, or fewer, than at the 2022 election',
+        column: 'Added since 2022',
         kind: 'count',
         signed: true,
         from: 'register',
     },
     growth: {
         label: 'Change since 2022',
+        about: 'How many more for every 100 voters there were in 2022',
+        column: 'Change since 2022',
         kind: 'percent',
         signed: true,
         from: 'register',
     },
     youth: {
         label: 'Voters aged 18 to 35',
+        about: 'Out of every 100 voters, how many are 18 to 35',
+        column: 'Aged 18 to 35',
         kind: 'percent',
         from: 'register',
     },
-    women: { label: 'Women voters', kind: 'percent', from: 'register' },
-    population: { label: 'Population', kind: 'count', from: 'census' },
-    density: { label: 'People per sq km', kind: 'count', from: 'census' },
+    women: {
+        label: 'Women voters',
+        about: 'Out of every 100 voters, how many are women',
+        column: 'Women',
+        kind: 'percent',
+        from: 'register',
+    },
+    population: {
+        label: 'Population',
+        about: 'Everyone counted in the 2019 census, children too',
+        column: 'People in 2019',
+        kind: 'count',
+        from: 'census',
+    },
+    density: {
+        label: 'People per square km',
+        about: 'How crowded it is: people on each square kilometre of land',
+        column: 'People per square km',
+        kind: 'count',
+        from: 'census',
+    },
     household: {
-        label: 'People per household',
+        label: 'People per home',
+        about: 'How many people live in one home, on average',
+        column: 'People per home',
         kind: 'decimal',
         from: 'census',
     },
@@ -136,14 +172,17 @@ export const isMeasureKey = (k: string): k is MeasureKey => k in MEASURES;
 
 export const STAT_LABEL: Record<StatKey, string> = {
     voters: MEASURES.voters.label,
-    growth: 'Change in registered voters',
+    growth: 'Change in voters',
     youth: MEASURES.youth.label,
     population: MEASURES.population.label,
 };
 
-/** The short source of the census. A register names its own (`source_ref`). */
-export const CENSUS_SOURCE =
-    'KNBS, 2019 Kenya Population and Housing Census, Volume I';
+/**
+ * The sources as a line under a figure names them: short, with the document itself behind the
+ * link. The Sources page gives each its full title.
+ */
+export const CENSUS_SOURCE = 'KNBS, 2019 census';
+export const REGISTER_SOURCE = 'IEBC, voters’ register';
 
 const TABLE: Record<MapLevel, 'wards' | 'constituencies' | 'counties'> = {
     ward: 'wards',
@@ -331,20 +370,36 @@ export const STAT_RAMPS: Record<ThemeName, readonly string[]> = {
 
 export const fmt = (n: number): string => n.toLocaleString('en-GB');
 
-/** "Under 220,000", "220,000 to 329,999", "620,000 or more"; "12% to under 14%" for shares. */
+/**
+ * "Fewer than 220,000", "220,000 to 329,999", "620,000 or more"; for a share "Less than 34%",
+ * "34% to 37.9%"; for a change "Up less than 12%", which says so when some of them went down.
+ */
 export function classLabels(
     breaks: readonly number[],
-    percent = false,
+    {
+        percent = false,
+        change = false,
+        falls = false,
+    }: { percent?: boolean; change?: boolean; falls?: boolean } = {},
 ): string[] {
     if (!breaks.length) return ['All'];
-    if (percent)
-        return [
-            `Under ${breaks[0]}%`,
-            ...breaks.slice(1).map((b, i) => `${breaks[i]}% to under ${b}%`),
+    if (percent) {
+        const labels = [
+            `less than ${breaks[0]}%`,
+            // A share is written with one decimal, so 37.9% is the last one before 38%.
+            ...breaks
+                .slice(1)
+                .map((b, i) => `${breaks[i]}% to ${(b - 0.1).toFixed(1)}%`),
             `${breaks[breaks.length - 1]}% or more`,
         ];
+        if (change)
+            return labels.map(
+                (l, i) => `Up ${l}${i === 0 && falls ? ', or down' : ''}`,
+            );
+        return labels.map((l) => l.replace(/^l/, 'L'));
+    }
     return [
-        `Under ${fmt(breaks[0])}`,
+        `Fewer than ${fmt(breaks[0])}`,
         ...breaks.slice(1).map((b, i) => `${fmt(breaks[i])} to ${fmt(b - 1)}`),
         `${fmt(breaks[breaks.length - 1])} or more`,
     ];
@@ -356,6 +411,8 @@ export interface StatColouring {
     colours: Map<number, string>;
     breaks: number[];
     ramp: readonly string[];
+    /** Some place's figure went down (a change only): its step has to say so. */
+    falls: boolean;
 }
 
 /** The colour of every unit at the view's level, on the national scale for that level. */
@@ -366,11 +423,15 @@ export function statColouring(
     theme: Pick<MapTheme, 'noData'> & { name: ThemeName },
 ): StatColouring {
     const level = statLevel(stat, focus);
-    const values = statValues(stats, stat, level);
-    const breaks = breaksFor(
-        values.values(),
-        MEASURES[stat].kind === 'percent' ? Math.round : roundTwo,
+    const percent = MEASURES[stat].kind === 'percent';
+    // A share is coloured as it is written, to one decimal, so no place is in a step beside its own.
+    const values = new Map(
+        [...statValues(stats, stat, level)].map(([code, n]) => [
+            code,
+            percent ? Math.round(n * 10) / 10 : n,
+        ]),
     );
+    const breaks = breaksFor(values.values(), percent ? Math.round : roundTwo);
     // Fewer breaks than four (a tiny test set) use the darker end of the ramp.
     const ramp = STAT_RAMPS[theme.name].slice(
         STAT_RAMPS[theme.name].length - (breaks.length + 1),
@@ -378,7 +439,9 @@ export function statColouring(
     const colours = new Map(
         [...values].map(([code, n]) => [code, ramp[classOf(n, breaks)]]),
     );
-    return { stat, level, colours, breaks, ramp };
+    const falls =
+        stat === 'growth' && [...values.values()].some((n) => n < 0);
+    return { stat, level, colours, breaks, ramp, falls };
 }
 
 /** The date a figure describes (YYYY-MM-DD): census night, or the register's date. */
@@ -392,8 +455,8 @@ export const statAvailable = (stats: StatsData, key: MeasureKey): boolean =>
     measureOf(stats, key, null) !== null;
 
 /**
- * "Source: IEBC, …, as of 8 December 2026." for any measure, with the document as a link; a change
- * names both registers.
+ * "Source: IEBC, voters’ register, as of 8 December 2026." for any measure, with the document as a
+ * link; a change names both registers.
  */
 export function measureSourceParts(stats: StatsData, key: MeasureKey): Part[] {
     if (MEASURES[key].from === 'census') {
@@ -401,24 +464,24 @@ export function measureSourceParts(stats: StatsData, key: MeasureKey): Part[] {
         return [
             'Source: ',
             url ? { text: CENSUS_SOURCE, url } : CENSUS_SOURCE,
-            `, census night ${formatAsOf(statDate(stats, key))}.`,
+            `, counted on the night of ${formatAsOf(statDate(stats, key))}.`,
         ];
     }
     const v = stats.voters;
     if (!v) return [];
     const own: Part[] = [
         'Source: ',
-        { text: v.source_ref, url: v.source_url },
+        { text: REGISTER_SOURCE, url: v.source_url },
         `, as of ${formatAsOf(v.as_of)}.`,
     ];
     if ((key === 'growth' || key === 'added') && v.previous)
         own.push(
-            ' Compared with ',
+            ' The change is from ',
             {
                 text: 'the register for the 2022 election',
                 url: v.previous.source_url,
             },
-            ` (${formatAsOf(v.previous.as_of)}); the change includes voters who moved from one place to another.`,
+            ` (${formatAsOf(v.previous.as_of)}). Some of it is people who moved their vote to a new place.`,
         );
     return own;
 }
@@ -445,46 +508,75 @@ export function unitFigures(
     return { voters, census };
 }
 
-const BY: Record<MapLevel, string> = {
-    county: 'by county',
-    constituency: 'by constituency',
-    ward: 'by ward',
+/** The place a view is inside of, for its heading. */
+export interface StatPlace {
+    name: string;
+    level: MapLevel;
+}
+const statYear = (stats: StatsData, stat: StatKey): string => {
+    const now = stats.voters?.as_of.slice(0, 4) ?? '';
+    if (stat === 'population') return '2019 census';
+    return stat === 'growth'
+        ? `${stats.voters?.previous?.as_of.slice(0, 4)} to ${now}`
+        : now;
 };
-const PLURAL: Record<MapLevel, string> = {
-    county: 'counties',
-    constituency: 'constituencies',
-    ward: 'wards',
+/** "Registered voters in each constituency of Nairobi City, 2026". */
+function statTitle(
+    stats: StatsData,
+    stat: StatKey,
+    level: MapLevel,
+    place: StatPlace | null,
+): string {
+    const where =
+        place?.level === level
+            ? `${place.name}${level === 'county' ? '' : ` ${level}`}`
+            : `each ${level}${place ? ` of ${place.name}` : ''}`;
+    return `${STAT_LABEL[stat]} in ${where}, ${statYear(stats, stat)}`;
+}
+
+/** What the colours say, for someone who has never read a map like this one. */
+const STAT_LEAD: Record<StatKey, { say: string; most: string }> = {
+    voters: {
+        say: 'How many people are on the voters’ register.',
+        most: 'more voters',
+    },
+    youth: {
+        say: 'How many of the voters are 18 to 35 years old. 40% means 40 out of every 100 voters.',
+        most: 'more young voters',
+    },
+    growth: {
+        say: 'How much the number of voters went up after the 2022 election. 15% means 15 more for every 100 there were.',
+        most: 'it went up more',
+    },
+    population: {
+        say: 'Everyone counted in the 2019 census, children too.',
+        most: 'more people',
+    },
 };
 
 /**
  * The key of a figure view: one row per step, fewest first, with nothing to press. The heading
- * says what is coloured and where; the note gives the source, the date and how the steps are made.
+ * says what is shown and where, the line under it what a colour means, and the note the source.
  */
 export function buildStatLegend(
     stats: StatsData,
     colouring: StatColouring,
-    unitName: string | null,
+    place: StatPlace | null,
+    theme: ThemeName = 'light',
 ): LegendModel {
-    const { stat, level, breaks, ramp } = colouring;
-    const labels = classLabels(breaks, MEASURES[stat].kind === 'percent');
-    const registerYear = stats.voters?.as_of.slice(0, 4) ?? '';
-    const year =
-        stat === 'population'
-            ? '2019 census'
-            : stat === 'growth'
-              ? `${stats.voters?.previous?.as_of.slice(0, 4)} to ${registerYear}`
-              : registerYear;
-    const extra =
-        stat === 'population'
-            ? ' KNBS publishes the census by county only.'
-            : `${level === 'ward' ? '' : ' Each figure adds up its wards.'} Voters registered abroad or in prisons are in no ward.`;
-    const noteParts: Part[] = [
-        `Steps split all ${PLURAL[level]} in Kenya into fifths, rounded.${extra} `,
-        ...measureSourceParts(stats, stat),
-    ];
+    const { stat, level, breaks, ramp, falls } = colouring;
+    const labels = classLabels(breaks, {
+        percent: MEASURES[stat].kind === 'percent',
+        change: stat === 'growth',
+        falls,
+    });
+    const { say, most } = STAT_LEAD[stat];
+    const noteParts = measureSourceParts(stats, stat);
     return {
-        title: `${STAT_LABEL[stat]} ${BY[level]}, ${year}${unitName ? `: ${unitName}` : ''}`,
-        chipLabel: `${STAT_LABEL[stat]}, ${year}`,
+        title: statTitle(stats, stat, level, place),
+        chipLabel: `${STAT_LABEL[stat]}, ${statYear(stats, stat)}`,
+        // The steps run from the land's colour to the ink's: darker by day, lighter by night.
+        lead: `${say} ${theme === 'dark' ? 'Lighter' : 'Darker'} means ${most}.`,
         rows: labels.map((label, i) => ({
             key: `step-${i}`,
             label,
@@ -501,25 +593,20 @@ export function buildStatLegend(
 
 /**
  * The key of a figure view drawn as circles. Its rows are the circles' own (`sizes`), so there is
- * no step to colour; the note says what a circle is and where the number comes from.
+ * no step to colour; the line under the heading says what a circle is.
  */
 export function buildCircleLegend(
     stats: StatsData,
     stat: StatKey,
     level: MapLevel,
-    unitName: string | null,
+    place: StatPlace | null,
 ): LegendModel {
-    const year =
-        stat === 'population'
-            ? '2019 census'
-            : (stats.voters?.as_of.slice(0, 4) ?? '');
-    const noteParts: Part[] = [
-        `A circle twice the area is twice the ${stat === 'population' ? 'people' : 'voters'}, whatever land it covers. `,
-        ...measureSourceParts(stats, stat),
-    ];
+    const { say, most } = STAT_LEAD[stat];
+    const noteParts = measureSourceParts(stats, stat);
     return {
-        title: `${STAT_LABEL[stat]} ${BY[level]}, ${year}${unitName ? `: ${unitName}` : ''}`,
-        chipLabel: `${STAT_LABEL[stat]}, ${year}`,
+        title: statTitle(stats, stat, level, place),
+        chipLabel: `${STAT_LABEL[stat]}, ${statYear(stats, stat)}`,
+        lead: `${say} A bigger circle means ${most}. The size of the land does not matter.`,
         rows: [],
         members: {},
         highlighted: [],

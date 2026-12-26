@@ -10,13 +10,14 @@ const mountChips = (modelValue = 'none', props = {}) =>
         attachTo: document.body,
     });
 const radios = (w: ReturnType<typeof mountChips>) =>
-    w.findAll('[role="radio"]');
+    w.findAll('[data-chips] [role="radio"]');
 
 describe('SeatChips', () => {
     it('is a labelled radiogroup of seven chips: the seats in ballot order, then the county seats together', () => {
         const w = mountChips();
-        expect(w.find('[role="radiogroup"]').attributes('aria-label')).toBe(
-            'Colour the map by seat',
+        expect(w.find('[data-chips]').attributes('role')).toBe('radiogroup');
+        expect(w.find('[data-chips]').attributes('aria-label')).toBe(
+            'Whose seats',
         );
         expect(radios(w).map((r) => r.text())).toEqual([
             'None',
@@ -280,6 +281,72 @@ describe('SeatChips inside a constituency or a ward', () => {
     });
 });
 
+describe('the "Leaders" and "Voters" switch', () => {
+    const groups = (w: ReturnType<typeof mountChips>) =>
+        w.findAll('[data-group]');
+
+    it('stands before the chips, on "Leaders" for a seat and "Voters" for a number', () => {
+        const w = mountChips('mp');
+        expect(groups(w).map((g) => g.text())).toEqual(['Leaders', 'Voters']);
+        expect(groups(w).map((g) => g.attributes('aria-checked'))).toEqual([
+            'true',
+            'false',
+        ]);
+        const v = mountChips('youth');
+        expect(groups(v).map((g) => g.attributes('aria-checked'))).toEqual([
+            'false',
+            'true',
+        ]);
+    });
+
+    it('offers the numbers in plain words once "Voters" is on', async () => {
+        const w = mountChips('voters');
+        expect(w.find('[data-chips]').attributes('aria-label')).toBe(
+            'Which numbers',
+        );
+        expect(radios(w).map((r) => r.text())).toEqual([
+            'All voters',
+            'Young voters',
+            'Change since 2022',
+            'Population',
+        ]);
+        await radios(w)[1].trigger('click');
+        expect(w.emitted('update:modelValue')).toEqual([['youth']]);
+    });
+
+    it('asks for the other group, by press or arrow key, and not for the one that is on', async () => {
+        const w = mountChips('mp');
+        await groups(w)[0].trigger('click');
+        expect(w.emitted('group')).toBeUndefined();
+        await groups(w)[1].trigger('click');
+        await groups(w)[0].trigger('keydown', { key: 'ArrowRight' });
+        expect(w.emitted('group')).toEqual([['voters'], ['voters']]);
+    });
+
+    it('does not offer "Voters" with no numbers loaded', async () => {
+        const w = mountChips('mp', {
+            unavailable: ['voters', 'youth', 'growth', 'population'],
+        });
+        await groups(w)[1].trigger('click');
+        expect(w.emitted('group')).toBeUndefined();
+        expect(groups(w)[1].attributes('aria-disabled')).toBe('true');
+    });
+
+    it('says the population is counted by county inside a constituency, and leads up to it', async () => {
+        const w = mountChips('voters', {
+            focusLevel: 'constituency',
+            parents: { county: 'Nairobi City' },
+        });
+        const people = radios(w)[3];
+        expect(people.text()).toContain('By county');
+        expect(people.attributes('aria-label')).toBe(
+            'Population, counted by county: go back to Nairobi City to see it',
+        );
+        await people.trigger('click');
+        expect(w.emitted('stepUp')).toEqual([['population', 'county']]);
+    });
+});
+
 // WCAG 2.x contrast ratio between two #rrggbb colours.
 const luminance = (hex: string) => {
     const [r, g, b] = [1, 3, 5]
@@ -333,7 +400,7 @@ describe('SeatChips colours', () => {
             ];
             for (const key of keys) {
                 const chip =
-                    mountChips(key).findAll('[role="radio"]')[
+                    radios(mountChips(key))[
                         keys.indexOf(key)
                     ];
                 const classes = chip.find('[data-chip-face]').classes();

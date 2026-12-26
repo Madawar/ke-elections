@@ -63,6 +63,8 @@ export interface LegendModel {
     title: string;
     /** The collapsed chip says what is highlighted, so a phone shows it with the legend closed. */
     chipLabel: string;
+    /** One or two plain sentences under the heading: what the colours or circles mean. */
+    lead?: string;
     rows: LegendRow[];
     /** The parties each row stands for ("other" is every party folded into it). */
     members: Record<string, string[]>;
@@ -157,7 +159,7 @@ export function buildLegend(
         highlighted: on.map((r) => r.key),
         showing,
         filtered: chosen.size > 0,
-        note: `${seat === COUNTY_SEATS ? `${COUNTY_SEATS_NOTE} ` : ''}${empty ? `${empty} ` : ''}Elected 2022, with changes since. Source: ${source}${asOf ? `, as of ${asOf}` : ''}`,
+        note: `${seat === COUNTY_SEATS ? `${COUNTY_SEATS_NOTE} ` : ''}${empty ? `${empty} ` : ''}Winners of the 2022 election, with later changes. Source: ${source}${asOf ? `, as of ${asOf}` : ''}`,
     };
 }
 
@@ -233,32 +235,41 @@ export function buildProvinceLegend(
 }
 
 /**
- * The badge on the map settings button: one for a colouring, plus one for each legend row the
- * person pressed. "Other" is one press however many parties are folded into it.
+ * The badge on the map settings button: how many of the settings behind it are not as they come.
+ * What the map is coloured by is on the map itself, so it is not counted here.
  */
-export const settingsCount = (
-    colour: string,
-    legend: Pick<LegendModel, 'showing'> | null,
-): number => (colour !== 'none' ? 1 : 0) + (legend?.showing.length ?? 0);
+export const settingsCount = ({
+    provinces,
+    mpOutlines,
+    overlays,
+    usual,
+}: {
+    provinces: boolean;
+    mpOutlines: boolean;
+    /** The overlays that are on, and those that are on unless switched off. */
+    overlays: readonly string[];
+    usual: readonly string[];
+}): number =>
+    Number(provinces) +
+    Number(!mpOutlines) +
+    overlays.filter((o) => !usual.includes(o)).length +
+    usual.filter((o) => !overlays.includes(o)).length;
 
 /**
  * Whether the legend box is open after the selection changes. On desktop it stays open when a unit
  * is focused (the fitted unit keeps clear of it, see `mapPadding`) unless the person collapsed it;
- * going back to all of Kenya opens it. On a phone, focusing a unit from Kenya collapses it to its
- * chip so it never covers the unit; moving between units leaves it as the person set it.
+ * going back to all of Kenya opens it. On a phone every move closes it to its strip, which leaves
+ * the map in view.
  */
 export function legendOpenAfterSelect(
     open: boolean,
     {
         desktop,
-        wasFocused,
         focusing,
     }: {
         desktop: boolean;
-        wasFocused: boolean;
         focusing: boolean;
     },
 ): boolean {
-    if (focusing) return desktop || wasFocused ? open : false;
-    return desktop;
+    return desktop && (!focusing || open);
 }

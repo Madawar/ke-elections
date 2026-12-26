@@ -2,10 +2,16 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
     type PlacesFilter,
-    levelInside,
+    areaOptions,
+    keepParties,
     listPlaces,
     partyOptions,
+    partyPicks,
+    searchOptions,
+    withLevel,
     withinFor,
+    withinFrom,
+    withinKey,
 } from '@/lib/places';
 import { EMPTY_SEATS, type Holder, type SeatsData } from '@/lib/seats';
 import { EMPTY_STATS, type StatsData } from '@/lib/stats';
@@ -65,7 +71,7 @@ const filter = (f: Partial<PlacesFilter> = {}): PlacesFilter => ({
     level: 'ward',
     within: { level: 'constituency', code: constituency },
     query: '',
-    party: '',
+    parties: [],
     sort: 'voters',
     reversed: false,
     ...f,
@@ -124,8 +130,9 @@ describe('listPlaces', () => {
     });
 
     it('narrows to the wards an MCA’s party holds', () => {
-        expect(codes({ party: 'UDA' })).toEqual([285, 286]);
-        expect(codes({ party: 'IND' })).toEqual([287]);
+        expect(codes({ parties: ['UDA'] })).toEqual([285, 286]);
+        expect(codes({ parties: ['IND'] })).toEqual([287]);
+        expect(codes({ parties: ['IND', 'UDA'] })).toEqual([285, 286, 287]);
         expect(list().rows.find((r) => r.unit.c === 288)!.holder).toBeNull();
     });
 
@@ -142,10 +149,7 @@ describe('listPlaces', () => {
 describe('the choices offered', () => {
     it('counts the parties inside the place', () => {
         expect(
-            partyOptions(index, SEATS, 'ward', {
-                level: 'constituency',
-                code: constituency,
-            }),
+            partyOptions(index, SEATS, filter()),
         ).toEqual([
             { abbrev: 'UDA', name: 'United Democratic Alliance', count: 2 },
             { abbrev: 'IND', name: 'IND', count: 1 },
@@ -162,8 +166,95 @@ describe('the choices offered', () => {
             level: 'constituency',
             code: constituency,
         });
-        expect(levelInside(null)).toBe('county');
-        expect(levelInside({ level: 'county', code: 47 })).toBe('constituency');
-        expect(levelInside({ level: 'constituency', code: 1 })).toBe('ward');
+    });
+});
+
+describe('changing one part of a filter', () => {
+    const CENTRAL_IMENTI = { level: 'constituency', code: constituency } as const;
+    const MERU = {
+        level: 'county',
+        code: index.get('constituency', constituency)!.p!,
+    } as const;
+
+    it('widens the place to one that can hold the new level', () => {
+        const from = filter({ within: CENTRAL_IMENTI });
+        const at = (level: PlacesFilter['level']) =>
+            withLevel(index, SEATS, from, level).within;
+        expect(at('ward')).toEqual(CENTRAL_IMENTI);
+        expect(at('constituency')).toEqual(MERU);
+        expect(at('county')).toBeNull();
+    });
+
+    it('drops only the parties that hold nothing in the new list', () => {
+        const picked = filter({ parties: ['UDA', 'ODM'] });
+        expect(keepParties(index, SEATS, picked).parties).toEqual(['UDA']);
+        const all = filter({ parties: ['UDA', 'IND'] });
+        expect(keepParties(index, SEATS, all)).toBe(all);
+    });
+
+    it('writes a place as a value of a list, and reads it back', () => {
+        for (const w of [null, CENTRAL_IMENTI, MERU])
+            expect(withinFrom(withinKey(w))).toEqual(w);
+    });
+});
+
+describe('what a picker offers', () => {
+    const NAIROBI = { level: 'county', code: 47 } as const;
+    const values = (o: { value: string }[]) => o.map((x) => x.value);
+
+    it('lists the counties, and the constituencies of the chosen one under it', () => {
+        const shown = searchOptions(
+            areaOptions(index, { level: 'ward', within: NAIROBI }, null),
+            '',
+        );
+        expect(shown[0]).toMatchObject({ value: '', label: 'All of Kenya' });
+        expect(shown).toHaveLength(1 + 47 + 17);
+        const at = values(shown).indexOf('county-47');
+        expect(shown[at + 1].inside).toBe(true);
+        expect(shown[at + 1].hint).toBe('Constituency in Nairobi City');
+    });
+
+    it('finds any constituency by typing, once', () => {
+        const options = areaOptions(index, { level: 'ward', within: null }, {
+            level: 'constituency',
+            code: 290,
+        });
+        expect(options[1]).toMatchObject({
+            label: 'Mathare',
+            hint: 'On the map now',
+        });
+        expect(values(searchOptions(options, 'mathare'))).toEqual([
+            'constituency-290',
+        ]);
+        expect(searchOptions(options, 'zzz')).toEqual([]);
+    });
+
+    it('offers only counties for constituencies, and nothing for counties', () => {
+        expect(
+            areaOptions(
+                index,
+                { level: 'constituency', within: null },
+                { level: 'ward', code: 1445 },
+            )[1],
+        ).toMatchObject({ value: 'county-47', hint: 'On the map now' });
+        expect(
+            areaOptions(index, { level: 'county', within: null }, NAIROBI),
+        ).toEqual([]);
+    });
+
+    it('names each party with the seats it holds here', () => {
+        expect(partyPicks(index, SEATS, filter())).toEqual([
+            expect.objectContaining({
+                value: 'UDA',
+                label: 'UDA',
+                hint: 'United Democratic Alliance',
+                count: 2,
+            }),
+            expect.objectContaining({
+                value: 'IND',
+                label: 'Independent',
+                count: 1,
+            }),
+        ]);
     });
 });

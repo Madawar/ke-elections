@@ -21,6 +21,8 @@ describe('LayersPanel', () => {
         const w = mountPanel();
         expect(w.text()).not.toContain('Colour the map by');
         expect(w.text()).not.toContain('Highlight parties');
+        // The voter and census views are on the map itself.
+        expect(w.find('[data-stat]').exists()).toBe(false);
     });
 
     it('lets the former-province tint be switched on for Kenya and counties', async () => {
@@ -102,31 +104,5 @@ describe('LayersPanel: "Show MPs as outlines"', () => {
         expect((box.element as HTMLInputElement).checked).toBe(false);
         await box.setValue(true);
         expect(w.emitted('update:mpOutlines')).toEqual([[true]]);
-    });
-});
-
-describe('LayersPanel figures', () => {
-    it('switches a figure view on and off', async () => {
-        const w = mountPanel({ statsAvailable: ['population', 'voters'] });
-        await w.find('[data-stat="voters"]').setValue(true);
-        expect(w.emitted('update:colour')).toEqual([['voters']]);
-
-        const on = mountPanel({
-            colour: 'population',
-            statsAvailable: ['population', 'voters'],
-        });
-        await on.find('[data-stat="population"]').setValue(false);
-        expect(on.emitted('update:colour')).toEqual([['none']]);
-    });
-
-    it('disables the census inside a constituency, and says why', () => {
-        const w = mountPanel({ statsAvailable: ['voters'] });
-        expect(
-            w.find('[data-stat="population"]').attributes('disabled'),
-        ).toBeDefined();
-        expect(w.text()).toContain('The census is by county');
-        expect(
-            w.find('[data-stat="voters"]').attributes('disabled'),
-        ).toBeUndefined();
     });
 });

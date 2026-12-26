@@ -24,19 +24,19 @@ describe('the register', () => {
             'Nairobi City has 2,690,221 registered voters, 274,911 more than in 2022.',
         );
         expect(text).toContain(
-            'The register grew by 11.4%. Across Kenya it grew by 15.0%.',
+            'The number of voters went up by 11.4%. In all of Kenya it went up by 15.0%.',
         );
         expect(text).toContain('as of 8 December 2026');
-        expect(text).toContain('interim');
+        expect(text).toContain('is not final');
     });
     it('says so when a register shrank', () => {
         const text = words(view(['ward', 287]), 'register');
         expect(text).toContain('fewer than in 2022');
-        expect(text).toContain('The register shrank by 46.5%.');
+        expect(text).toContain('The number of voters went down by 46.5%.');
     });
     it('explains why Kenya’s figure is under the one IEBC announces', () => {
         expect(words(view(null), 'register')).toContain(
-            'IEBC’s national figure is 25,442,749: it also counts 9,943 voters abroad and 6,831 in prisons',
+            'IEBC’s own total is 25,442,749. It also counts 9,943 voters who live outside Kenya and 6,831 in prisons.',
         );
         expect(words(view(['county', 47]), 'register')).not.toContain(
             'prisons',
@@ -136,7 +136,7 @@ describe('the census', () => {
     it('says that a ward has none of its own, and leads to its county', async () => {
         const w = view(['ward', 1445]);
         expect(words(w, 'census')).toContain(
-            'KNBS publishes the census by county, so Hospital has no census figures of its own.',
+            'The census results are given for whole counties only, so there are none for Hospital.',
         );
         await w.get('[data-chart="census"] button').trigger('click');
         expect(w.emitted('go')![0][0]).toMatchObject({ l: 'county', c: 47 });

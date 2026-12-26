@@ -20,6 +20,7 @@ import {
 import InPowerExport from '@/components/export/InPowerExport.vue';
 import LocatorExport from '@/components/export/LocatorExport.vue';
 import ShareViewDialog from '@/components/export/ShareViewDialog.vue';
+import TableDialog from '@/components/map/TableDialog.vue';
 import HandbookView from '@/components/handbook/HandbookView.vue';
 import BackButton from '@/components/map/BackButton.vue';
 import BottomSheet from '@/components/map/BottomSheet.vue';
@@ -70,6 +71,7 @@ import {
 import {
     type RememberedModes,
     chipStepUp,
+    firstSeat,
     modeForFocus,
     rememberLevel,
     validSeatModes,
@@ -116,6 +118,7 @@ import {
     otherParty,
 } from '@/lib/partyRecord';
 import { type NominationsData, loadNominations } from '@/lib/nominations';
+import { type TableStart, tableFor } from '@/lib/table';
 import { parsePartyPath } from '@/lib/map/urls';
 import {
     type SeatsData,
@@ -131,6 +134,7 @@ import {
 } from '@/lib/seats';
 import {
     SEAT_LABEL,
+    COUNTY_SEATS_LABEL,
     buildLegend,
     buildProvinceLegend,
     legendOpenAfterSelect,
@@ -314,16 +318,16 @@ function saveColour(mode: ColourKey) {
 }
 const colourKey = ref<ColourKey>(savedColour());
 const onlyParties = useStorage<string[]>('km.only', []);
-const enabledOverlays = useStorage<string[]>(
-    'km.overlays',
-    OVERLAYS.filter((o) => o.defaultOn).map((o) => o.id),
-);
+const USUAL_OVERLAYS = OVERLAYS.filter((o) => o.defaultOn).map((o) => o.id);
+const enabledOverlays = useStorage<string[]>('km.overlays', [
+    ...USUAL_OVERLAYS,
+]);
 const overlays = ref<MapOverlay[]>(OVERLAYS);
 
 const seatCount = (seat: SeatKey) =>
     Object.values(seats.value.totals[seat] ?? {}).reduce((a, b) => a + b, 0);
 // The chips for seats with no approved data yet cannot be chosen (all stay open until it loads).
-type ChipKey = Exclude<ColourKey, 'province' | StatKey>;
+type ChipKey = Exclude<ColourKey, 'province'>;
 const unavailableSeats = computed<ChipKey[]>(() => {
     if (loadedSeats.value === EMPTY_SEATS) return [];
     const off: ChipKey[] = (Object.keys(SEAT_LABEL) as SeatKey[]).filter(
@@ -355,6 +359,38 @@ function chooseMode(mode: ColourKey, { save = true }: { save?: boolean } = {}) {
     remembered.value = { ...remembered.value, [rememberLevel(focus)]: mode };
     if (save && rememberLevel(focus) === 'county') saveColour(mode);
 }
+/** The register and the census are not in, or have no such figure: those chips cannot be chosen. */
+const unavailableStats = computed<ChipKey[]>(() =>
+    STAT_KEYS.filter((k) => !statAvailable(stats.value, k)),
+);
+const unavailableChips = computed(() => [
+    ...unavailableSeats.value,
+    ...unavailableStats.value,
+]);
+// "Leaders" and "Voters" each come back to the view last used there.
+const lastSeat = ref<ColourKey | null>(null);
+const lastStat = ref<StatKey>('voters');
+watch(
+    colourKey,
+    (k) => {
+        if (isStatKey(k)) lastStat.value = k;
+        else if (isSeatColouring(k)) lastSeat.value = k;
+    },
+    { immediate: true },
+);
+function chooseGroup(group: 'leaders' | 'voters') {
+    const focus = focusOf(selection.value)?.level ?? null;
+    const usable = (k: ColourKey | null): k is ColourKey =>
+        k !== null &&
+        validSeatModes(focus).includes(k) &&
+        !(unavailableChips.value as ColourKey[]).includes(k);
+    const wanted: (ColourKey | null)[] =
+        group === 'voters'
+            ? [lastStat.value, ...STAT_KEYS]
+            : [lastSeat.value, firstSeat(focus), 'none'];
+    const next = wanted.find(usable);
+    if (next) chooseMode(next);
+}
 /** The mode that fits the focus: the person's choice for that level, else one that fits. */
 function modeFor(unit: Unit | null): ColourKey {
     const mode = modeForFocus(
@@ -370,14 +406,13 @@ function modeFor(unit: Unit | null): ColourKey {
 // ---- circles sized by people ---------------------------------------------------------------
 // A number of people is drawn as a circle on each place, not as a shade over its land: Nairobi
 // City has the most voters and almost no land. The same circles can carry a seat's colours.
-/** "Size by registered voters", in the legend of a seat colouring. */
+/** "Show as circles, sized by voters", in the legend of a seat colouring. */
 const sized = ref(false);
 /** Which units the voters' circles stand for across Kenya (inside a place: the units in it). */
 const circleLevel = ref<MapLevel>('county');
-watch(colourKey, (k, before) => {
-    // From the voters to a seat, the circles stay and take the seat's colours.
-    if (before === 'voters' && isSeatKey(k)) sized.value = true;
-    else if (!isSeatKey(k)) sized.value = false;
+watch(colourKey, (k) => {
+    // A look at the voters and back leaves the seats as they were: circles, or filled areas.
+    if (!isSeatKey(k) && !isStatKey(k)) sized.value = false;
 });
 const isSeatKey = (k: ColourKey): k is SeatKey => k in SEAT_LEVEL;
 const DEPTH = { county: 1, constituency: 2, ward: 3 } as const;
@@ -443,9 +478,44 @@ const circleKey = computed(() => {
     };
 });
 
+// ---- the full table --------------------------------------------------------------------------
+// "See the full table" in the legend: every place behind the map, to sort, filter and search. It is
+// fixed as it opens, so the table does not change under the person.
+const table = shallowRef<{ view: ColourKey; start: TableStart } | null>(null);
+const tableOpen = ref(false);
+const tableStart = () => {
+    const k = colourKey.value;
+    const focus = focusOf(selection.value);
+    if (!index.value) return null;
+    const level = circles.value
+        ? circles.value.level
+        : isStatKey(k)
+          ? statLevel(k, focus?.level ?? null)
+          : 'county';
+    return tableFor(
+        { index: index.value, stats: stats.value },
+        k,
+        level,
+        focus,
+        onlyParties.value,
+    );
+};
+const tableHere = computed(
+    () => isSeatColouring(colourKey.value) || isStatKey(colourKey.value),
+);
+function openTable() {
+    const start = tableStart();
+    if (!start) return;
+    table.value = { view: colourKey.value, start };
+    tableOpen.value = true;
+}
+
 /** The closed legend's words. With circles, the number on each has to be explained too. */
 const legendChip = computed(() => {
     const k = colourKey.value;
+    // A phone's strip has the parties beside it, the picked ones marked.
+    if (!isDesktop.value && isSeatColouring(k))
+        return k === COUNTY_SEATS ? COUNTY_SEATS_LABEL : `${SEAT_LABEL[k]} seats`;
     if (!legend.value || !circles.value || !isSeatKey(k))
         return legend.value?.chipLabel;
     return `${legend.value.filtered ? legend.value.chipLabel : `${SEAT_LABEL[k]}'s party`}, sized by voters`;
@@ -496,14 +566,6 @@ const areaColouring = computed<Colouring>(() => {
               }
             : {}),
     };
-});
-
-/** The figure views that can be chosen: their data is in, and they mean something at this focus. */
-const statsHere = computed<StatKey[]>(() => {
-    const fits = validSeatModes(focusOf(selection.value)?.level ?? null);
-    return STAT_KEYS.filter(
-        (k) => statAvailable(stats.value, k) && fits.includes(k),
-    );
 });
 
 // ---- MP outlines over the MCA wards ----------------------------------------------------------
@@ -587,12 +649,13 @@ const legend = computed(() => {
         if (!statAvailable(stats.value, k)) return null;
         const focus = focusOf(selection.value);
         const unit = focus && index.value?.get(focus.level, focus.code);
+        const place = unit ? { name: unit.n, level: focus.level } : null;
         if (circles.value)
             return buildCircleLegend(
                 stats.value,
                 k,
                 circles.value.level,
-                unit ? unit.n : null,
+                place,
             );
         return buildStatLegend(
             stats.value,
@@ -600,7 +663,8 @@ const legend = computed(() => {
                 name: theme.value,
                 noData: THEMES[theme.value].noData,
             }),
-            unit ? unit.n : null,
+            place,
+            theme.value,
         );
     }
     // While a unit is focused the counts cover only the seats inside it (or the one seat above it).
@@ -674,12 +738,14 @@ function applySharedView(data: SeatsData) {
         );
     }
 }
-// What the person set: a colouring, plus each legend row they pressed ("Other" counts once).
-const activeSettings = computed(
-    () =>
-        settingsCount(colourKey.value, legend.value) +
-        // ... and each row pressed in the outlines' own list.
-        (mpLegend.value?.showing.length ?? 0),
+// How many of the map settings the person has changed.
+const activeSettings = computed(() =>
+    settingsCount({
+        provinces: colourKey.value === 'province',
+        mpOutlines: mpOutlines.value,
+        overlays: enabledOverlays.value,
+        usual: USUAL_OVERLAYS,
+    }),
 );
 
 // ---- selection and camera ---------------------------------------------------------------
@@ -713,6 +779,10 @@ const mapCovered = computed(
 // of it); the person can collapse it to its chip. On a phone it starts as the chip.
 const legendOpen = ref(isDesktop.value);
 watch(isDesktop, (d) => (legendOpen.value = d));
+// Opened on a phone, it needs the room the sheet has: the sheet steps down to its heading.
+watch(legendOpen, (on) => {
+    if (on && !isDesktop.value && snap.value === 'half') snap.value = 'peek';
+});
 // The open legend is capped to the room under the controls at the top (the search bar, the seat
 // chips, and the back button while a unit is focused), so it is never pushed under them. The
 // chips sit beside the search bar on wide desktops, and under it everywhere else.
@@ -805,7 +875,6 @@ function selectUnit(
     partyAbbrev.value = null;
     legendOpen.value = legendOpenAfterSelect(legendOpen.value, {
         desktop: isDesktop.value,
-        wasFocused: selection.value !== null,
         focusing: unit !== null,
     });
     selection.value = unit;
@@ -1667,11 +1736,12 @@ const showView = (v: typeof view.value) => {
         >
             <SeatChips
                 :model-value="colourKey"
-                :unavailable="unavailableSeats"
+                :unavailable="unavailableChips"
                 :focus-level="focusOf(selection)?.level ?? null"
                 :parents="chipParents"
                 @update:modelValue="chooseMode"
                 @step-up="onChipStepUp"
+                @group="chooseGroup"
             />
         </div>
 
@@ -1727,6 +1797,7 @@ const showView = (v: typeof view.value) => {
             v-if="legend && !mapCovered"
             data-onboarding="legend"
             class="absolute left-3 z-10 md:left-[396px]"
+            :class="legendOpen ? '' : 'max-md:right-[72px]'"
             :style="{ bottom: isDesktop ? '24px' : `${sheetHeight + 12}px` }"
         >
             <Legend
@@ -1734,6 +1805,10 @@ const showView = (v: typeof view.value) => {
                 :title="legend.title"
                 :max-height="legendMaxHeight"
                 :chip-label="legendChip"
+                :lead="legend.lead"
+                :strip="!isDesktop"
+                :table="tableHere"
+                @table="openTable"
                 :rows="legend.rows"
                 :note="legend.note"
                 :note-parts="legend.noteParts"
@@ -1914,7 +1989,6 @@ const showView = (v: typeof view.value) => {
                         'province',
                     )
                 "
-                :stats-available="statsHere"
                 @update:colour="chooseMode"
                 v-model:mp-outlines="mpOutlines"
                 v-model:enabled="enabledOverlays"
@@ -1984,6 +2058,18 @@ const showView = (v: typeof view.value) => {
             :colouring="areaColouring"
             :show-surroundings="showSurroundings"
             @update:open="(v) => !v && (exportUnit = null)"
+        />
+        <TableDialog
+            v-if="table && index"
+            v-model:open="tableOpen"
+            :index="index"
+            :seats="seats"
+            :stats="stats"
+            :view="table.view"
+            :start="table.start"
+            :focus="focusOf(selection)"
+            :seat-note="isSeatMode ? legend?.note : undefined"
+            @pick="(u) => selectUnit(u)"
         />
         <ShareViewDialog
             v-if="sharedCards.length && index && manifest"
