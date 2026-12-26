@@ -121,7 +121,29 @@ test('a seat whose last term ended is vacant until somebody follows', function (
         // An empty seat is nobody's: not the last party's, and not an independent's.
         ->and($json['totals']['mca'])->toBe(['SPA' => 1])
         ->and(collect($json['holders'])->pluck('code')->all())->toBe([339])
-        ->and($json['data_as_of'])->toBe('2026-08-06');
+        ->and($json['data_as_of'])->toBe('2026-08-06')
+        // Every elected term that ended, with who held it and for which party, oldest first. A
+        // nominated member's is not one: nobody voted for that seat.
+        ->and($json['ended'])->toBe([
+            [
+                'seat' => 'mca',
+                'level' => 'ward',
+                'code' => 338,
+                'name' => 'Sample Holder Earlier',
+                'party' => 'SPB',
+                'ended_on' => '2024-02-01',
+                'source_url' => 'https://example.org/gazette/2022/9956',
+            ],
+            [
+                'seat' => 'mca',
+                'level' => 'ward',
+                'code' => 338,
+                'name' => 'Sample Holder Vacant',
+                'party' => 'SPA',
+                'ended_on' => '2026-08-06',
+                'source_url' => 'https://example.org/gazette/2024/2',
+            ],
+        ]);
 
     // The by-election's winner is imported: the seat is no longer vacant.
     importHolders('mca,ward,338,Migwani,Sample Holder Next,SPB,Sample Party B,by_election,2027-01-14,,high,https://example.org/gazette/2027/1,,,');
@@ -131,7 +153,7 @@ test('a seat whose last term ended is vacant until somebody follows', function (
 });
 
 test('says there are no vacancies when the data has none', function () {
-    $this->getJson('/data/seats.json')->assertOk()->assertJsonPath('vacancies', []);
+    $this->getJson('/data/seats.json')->assertOk()->assertJsonPath('vacancies', [])->assertJsonPath('ended', []);
 });
 
 test('the real files account for every elected seat: somebody holds it, or it is vacant with a notice', function () {

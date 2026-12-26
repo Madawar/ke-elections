@@ -84,6 +84,7 @@ class SeatsController
             'parties' => $partyList,
             'holders' => $holders,
             'vacancies' => $this->vacancies($current),
+            'ended' => $this->ended($abbrevById),
             'totals' => $totals,
             'chambers' => [
                 'national_assembly' => $chamber(Seat::nationalAssembly()),
@@ -117,6 +118,32 @@ class SeatsController
                 'since' => $h->ended_on->format('Y-m-d'),
                 'by_election_on' => $h->by_election_on?->format('Y-m-d'),
                 'source_url' => $h->vacancy_source_url,
+            ])->values()->all();
+    }
+
+    /**
+     * The terms in elected seats that ended before the next general election, oldest first: who held
+     * the seat, for which party, and when they left it. The seat's holder now is in `holders`.
+     *
+     * @param  array<int, string>  $abbrevById
+     * @return list<array{seat:string,level:string,code:int,name:string,party:string,ended_on:string,source_url:string|null}>
+     */
+    private function ended(array $abbrevById): array
+    {
+        $elected = array_filter(Seat::cases(), fn (Seat $s) => ! $s->isNominated());
+
+        return OfficeHolder::query()->whereNotNull('ended_on')
+            ->whereIn('seat', array_map(fn (Seat $s) => $s->value, $elected))
+            ->orderBy('ended_on')->orderBy('seat')->orderBy('unit_code')
+            ->get()
+            ->map(fn (OfficeHolder $h) => [
+                'seat' => $h->seat,
+                'level' => $h->unit_level,
+                'code' => $h->unit_code,
+                'name' => $h->holder_name,
+                'party' => $h->party_id === null ? Party::INDEPENDENT : $abbrevById[$h->party_id],
+                'ended_on' => $h->ended_on->format('Y-m-d'),
+                'source_url' => $h->source_url,
             ])->values()->all();
     }
 
