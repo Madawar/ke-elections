@@ -19,7 +19,6 @@ import { type Box, type TextItem, footerBlock } from '@/lib/export/layout';
 import { numbersCardView, numbersRowLine } from '@/lib/export/numbersCard';
 import {
     componentOf,
-    dialogCopy,
     filenameOf,
     headlineEditable,
     headlineWording,
@@ -631,11 +630,6 @@ describe('sharing "Five seats"', () => {
         expect(shareCards([card]).map((c) => [c.key, c.label])).toEqual([
             ['fiveSeats', 'Five seats'],
         ]);
-        expect(dialogCopy(card)).toEqual({
-            title: 'Share five seats',
-            description:
-                'All five elected seats on one card, each map coloured by party, sized for Instagram or stories.',
-        });
         expect(filenameOf(card, 'story')).toBe('kenya-electoral-map-five-seats-story.png');
         expect(componentOf(card)).toBe(FiveSeatsCard);
     });

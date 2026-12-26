@@ -227,7 +227,7 @@ describe('the "County seats" legend', () => {
         expect(legend.title).toBe('County seats across Kenya by party');
         expect(legend.chipLabel).toBe('County seats');
         expect(legend.note).toBe(
-            'Each county is striped by its Governor, Senator and Woman Rep. Winners of the 2022 election, with later changes. Source: example.org, as of 1 November 2026',
+            'The stripes in each county are the parties of its Governor, Senator and Woman Rep. Winners of the 2022 election, with later changes. Source: example.org, as of 1 November 2026',
         );
     });
 

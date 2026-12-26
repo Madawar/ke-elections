@@ -1,4 +1,4 @@
-// Fixtures for the "Share this view" tests. Party abbreviations, names and colours are the
+// Fixtures for the "This map" tests. Party abbreviations, names and colours are the
 // published registry values; the seat counts mirror the published totals so the headlines read
 // like the real ones. Holder names are placeholders, never real office holders.
 import type { Holder, Party, SeatsData } from '@/lib/seats';

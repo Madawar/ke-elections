@@ -166,7 +166,7 @@ export function buildLegend(
 export const COUNTY_SEATS_LABEL = 'County seats';
 /** What the stripes are: said in the legend of the "County seats" view. */
 export const COUNTY_SEATS_NOTE =
-    'Each county is striped by its Governor, Senator and Woman Rep.';
+    'The stripes in each county are the parties of its Governor, Senator and Woman Rep.';
 
 /**
  * The legend of the "County seats" view: the parties present, with the county seats each holds

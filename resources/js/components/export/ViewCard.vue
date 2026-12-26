@@ -1,9 +1,10 @@
 <script setup lang="ts">
-// "Share this view" card: the map as filtered on screen, its numbers as a bar chart and up to
+// "This map" card: the map as filtered on screen, its numbers as a bar chart and up to
 // two big numbers, with the source, date and the link back to the same view. Drawn as SVG at
 // the card's pixel size, shown as the live preview and rasterised to PNG.
 import { computed } from 'vue';
 import CardFooter from './CardFooter.vue';
+import CardGround from './CardGround.vue';
 import SampleWatermark from './SampleWatermark.vue';
 import { CARD_FONT_FAMILY } from '@/lib/export/fonts';
 import { formatAsOf } from '@/lib/export/format';
@@ -65,7 +66,7 @@ const asOfText = computed(() => formatAsOf(props.view.asOf));
             :font-family="CARD_FONT_FAMILY"
             style="font-variation-settings: 'wdth' 92"
         >
-            <rect :width="layout.w" :height="layout.h" :fill="theme.land" />
+            <CardGround :layout="layout" :theme="theme" />
 
             <!-- Ballot-lid strip: the six ballot colours, this seat's lid deeper -->
             <g data-strip>

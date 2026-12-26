@@ -18,6 +18,7 @@ import {
     numbersCaption,
     partyCaption,
     topCountiesCaption,
+    sheetCaption,
     votersCaption,
     type CaptionPlatform,
 } from './caption';
@@ -57,6 +58,8 @@ import {
 } from './votersCard';
 import { type VotersLayout, votersLayout } from './votersLayout';
 import type { Box } from './layout';
+import type { SheetDef, SheetLayout } from './sheet';
+import { type AnySheet, SHEETS } from './sheets';
 import { type ViewLayout, viewLayout } from './viewLayout';
 import { type ViewMapSpec, viewMapAspect } from './viewMap';
 import {
@@ -70,11 +73,13 @@ import FiveSeatsCard from '@/components/export/FiveSeatsCard.vue';
 import LeadersCard from '@/components/export/LeadersCard.vue';
 import NumbersCard from '@/components/export/NumbersCard.vue';
 import PartyCard from '@/components/export/PartyCard.vue';
+import SheetCard from '@/components/export/SheetCard.vue';
 import TopCountiesCard from '@/components/export/TopCountiesCard.vue';
 import ViewCard from '@/components/export/ViewCard.vue';
 import VotersCard from '@/components/export/VotersCard.vue';
 import { type MapTheme, THEMES, type ThemeName } from '@/lib/map/theme';
 import type { SeatsData } from '@/lib/seats';
+import type { PickOption } from '@/lib/places';
 import type { UnitIndex } from '@/lib/units';
 
 export type ShareableView =
@@ -85,7 +90,8 @@ export type ShareableView =
     | TopCountiesCardView
     | FiveSeatsCardView
     | BallotsCardView
-    | VotersCardView;
+    | VotersCardView
+    | AnySheet;
 export type ShareLayout =
     | ViewLayout
     | PartyLayout
@@ -94,7 +100,8 @@ export type ShareLayout =
     | TopCountiesLayout
     | FiveSeatsLayout
     | BallotsLayout
-    | VotersLayout;
+    | VotersLayout
+    | SheetLayout;
 export type ShareKind = ShareableView['kind'];
 
 /** What a layout is laid out for besides the card: its headline, link and map shape. */
@@ -113,11 +120,22 @@ export interface MapSlot {
     spec: ViewMapSpec;
 }
 
-/** A card the dialog's "Card" choice offers. */
+/** A card that sets two places side by side: the person picks the second one. */
+export interface Compare {
+    /** The place it starts with. */
+    with: number;
+    options: readonly PickOption[];
+    view(code: number): ShareableView | null;
+}
+
+/** A card the dialog's row of cards offers. */
 export interface ShareCard {
     key: string;
     label: string;
     view: ShareableView;
+    compare?: Compare;
+    /** One of a set made to be shared together (a county's pictures), in the order of the row. */
+    set?: boolean;
 }
 
 interface Context {
@@ -168,7 +186,6 @@ interface CardKind<V extends ShareableView> {
     maps(layout: ShareLayout, view: V): MapSlot[];
     /** The shape of the main map, which the layout is arranged around. */
     aspect(view: V): number;
-    copy(view: V): { title: string; description: string };
     /** The same card in another theme. */
     inTheme(view: V, theme: ThemeName, ctx: Context): V;
     filename(view: V, size: ViewSize): string;
@@ -208,17 +225,12 @@ const SEAT_VIEW: CardKind<ViewState> = {
     key: 'view',
     sizes: ALL_SIZES,
     editableHeadline: true,
-    label: () => 'This view',
+    label: () => 'This map',
     headline: headlineFor,
     caption: captionFor,
     layout: viewLayout,
     maps: (layout: ViewLayout, view) => oneMap(layout, view),
     aspect: viewMapAspect,
-    copy: () => ({
-        title: 'Share this view',
-        description:
-            'The map as it is now, with its numbers, sized for Instagram, stories or X.',
-    }),
     inTheme: withTheme,
     filename: viewFilename,
     component: ViewCard,
@@ -234,10 +246,6 @@ const PARTY_CARD: CardKind<PartyCardView> = {
     layout: partyLayout,
     maps: (layout: PartyLayout, view) => oneMap(layout, view),
     aspect: viewMapAspect,
-    copy: (view) => ({
-        title: 'Share party card',
-        description: `The party’s seats ${view.scope ? `in ${view.scope.name}` : 'across Kenya'}, with its numbers, sized for Instagram, stories or X.`,
-    }),
     inTheme: (view, theme) => ({ ...view, theme }),
     filename: viewFilename,
     component: PartyCard,
@@ -254,10 +262,6 @@ const LEADERS_CARD: CardKind<LeadersCardView> = {
     layout: leadersLayout,
     maps: (layout: LeadersLayout, view) => oneMap(layout, view),
     aspect: viewMapAspect,
-    copy: (view) => ({
-        title: 'Share leaders card',
-        description: `Who represents ${view.unit.name}, with sources, sized for Instagram, stories or X.`,
-    }),
     // Taken again from the seats in that theme, so independents follow it.
     inTheme: (view, theme, ctx) =>
         leadersCardView({
@@ -282,11 +286,6 @@ const NUMBERS_CARD: CardKind<NumbersCardView> = {
     layout: numbersLayout,
     maps: () => [],
     aspect: () => 1,
-    copy: () => ({
-        title: 'Share by the numbers',
-        description:
-            'Every elected seat below the President and who holds them now, sized for Instagram or stories.',
-    }),
     // Taken again from the seats in that theme, so independents follow it.
     inTheme: (view, theme, ctx) =>
         numbersCardView({
@@ -328,10 +327,6 @@ const TOP_COUNTIES: CardKind<TopCountiesCardView> = {
         },
     ],
     aspect: () => viewMapAspect({ focus: null } as ViewMapSpec),
-    copy: (view) => ({
-        title: 'Share top 10 counties',
-        description: `The counties where ${topCountiesHeadline(view).replace(/^Where /, '')}, sized for Instagram or stories.`,
-    }),
     // Taken again from the seats in that theme, so independents follow it.
     inTheme: (view, theme, ctx) =>
         topCountiesCardView({
@@ -365,11 +360,6 @@ const FIVE_SEATS: CardKind<FiveSeatsCardView> = {
             spec: fiveSeatsSpec(view, seat),
         })),
     aspect: () => viewMapAspect({ focus: null } as ViewMapSpec),
-    copy: () => ({
-        title: 'Share five seats',
-        description:
-            'All five elected seats on one card, each map coloured by party, sized for Instagram or stories.',
-    }),
     // Taken again from the seats in that theme, so independents follow it.
     inTheme: (view, theme, ctx) =>
         fiveSeatsCardView({
@@ -410,10 +400,6 @@ const BALLOTS: CardKind<BallotsCardView> = {
             },
         })),
     aspect: (view) => viewMapAspect({ focus: view.papers[0].map.frame } as ViewMapSpec),
-    copy: (view) => ({
-        title: 'Share who represents this ward',
-        description: `The five elected seats of ${view.ward.name} ward and who holds them, with sources, sized for Instagram or stories.`,
-    }),
     // Taken again from the seats in that theme, so independents follow it.
     inTheme: (view, theme, ctx) =>
         ballotsCardView({
@@ -440,16 +426,43 @@ const VOTERS: CardKind<VotersCardView> = {
     layout: votersLayout,
     maps: () => [],
     aspect: () => 1,
-    copy: (view) => ({
-        title: 'Share these numbers',
-        description: `The registered voters of ${view.name} by sex and age, sized for Instagram or stories.`,
-    }),
     // The card carries its own numbers, and its colours follow its theme.
     inTheme: (view, theme) => ({ ...view, theme }),
     filename: (view, size) =>
         `kenya-electoral-map-voters-${view.code === null ? 'kenya' : `${view.level}-${view.code}`}-${size}.png`,
     component: VotersCard,
 };
+
+/** A card made with the drawing kit (lib/export/sheet.ts), as the dialog reads every card. */
+function sheetKind<K extends AnySheet['kind']>(
+    kind: K,
+): CardKind<ViewOfKind[K] & AnySheet> {
+    type V = ViewOfKind[K] & AnySheet;
+    const def = SHEETS[kind] as unknown as SheetDef<V>;
+    return {
+        key: def.key,
+        sizes: def.sizes,
+        editableHeadline: def.editable ?? true,
+        headlineWording: FACTS_WORDING,
+        label: def.label,
+        headline: def.headline,
+        caption: (view, url, platform, headline) =>
+            sheetCaption(view, def.lines(view), url, platform, headline),
+        layout: def.draw,
+        maps: (layout: SheetLayout, view) =>
+            layout.marks.flatMap((m) =>
+                m.k === 'map' && def.map
+                    ? [{ key: m.key, box: m, spec: def.map(m.key, view) }]
+                    : [],
+            ),
+        aspect: (view) => def.aspect?.(view) ?? 1,
+        inTheme: (view, theme, ctx) =>
+            def.inTheme?.(view, theme, ctx) ?? { ...view, theme },
+        filename: (view, size) =>
+            `kenya-electoral-map-${def.file(view)}-${size}.png`,
+        component: SheetCard,
+    };
+}
 
 type ViewOfKind = { [V in ShareableView as V['kind']]: V };
 
@@ -462,6 +475,14 @@ const CARDS: { [K in ShareKind]: CardKind<ViewOfKind[K]> } = {
     fiveSeats: FIVE_SEATS,
     ballots: BALLOTS,
     voters: VOTERS,
+    changes: sheetKind('changes'),
+    cover: sheetKind('cover'),
+    numberMap: sheetKind('numberMap'),
+    parliament: sheetKind('parliament'),
+    result: sheetKind('result'),
+    tiles: sheetKind('tiles'),
+    versus: sheetKind('versus'),
+    words: sheetKind('words'),
 };
 
 // TypeScript cannot follow a union of views to the matching entry, so this one lookup says it.
@@ -528,8 +549,6 @@ export const sizesOf = (view: ShareableView): readonly ViewSize[] =>
 export const filenameOf = (view: ShareableView, size: ViewSize): string =>
     kindOf(view).filename(view, size);
 
-export const dialogCopy = (view: ShareableView) => kindOf(view).copy(view);
-
 /** The component that draws the card, given `CardProps`. */
 export const componentOf = (view: ShareableView): Component =>
     kindOf(view).component;
@@ -538,17 +557,29 @@ export const componentOf = (view: ShareableView): Component =>
 export const leadersLabel = (card: LeadersCardView): string =>
     LEADERS_CARD.label(card);
 
+/** A card on offer; `set` puts it among the pictures shared together. */
+export const shareCard = (
+    view: ShareableView,
+    more: Partial<Omit<ShareCard, 'view'>> = {},
+): ShareCard => {
+    const kind = kindOf(view);
+    // A kind may be offered more than once (each year's result): its label tells them apart.
+    const key =
+        view.kind === 'words' || view.kind === 'result'
+            ? `${kind.key}:${kind.label(view)}`
+            : kind.key;
+    return { key, label: kind.label(view), view, ...more };
+};
+
+const isCard = (v: ShareableView | ShareCard): v is ShareCard => 'view' in v;
+
 /**
- * The "Card" choice, in the order given (the first is the card the dialog opens on). A card that
- * is not on offer here is passed as null or false and left out.
+ * The row of cards, in the order given (the first is the card the dialog opens on). A card that is
+ * not on offer here is passed as null or false and left out.
  */
 export const shareCards = (
-    views: readonly (ShareableView | null | false | undefined)[],
+    views: readonly (ShareableView | ShareCard | null | false | undefined)[],
 ): ShareCard[] =>
     views
-        .filter((v): v is ShareableView => !!v)
-        .map((view) => ({
-            key: kindOf(view).key,
-            label: kindOf(view).label(view),
-            view,
-        }));
+        .filter((v): v is ShareableView | ShareCard => !!v)
+        .map((v) => (isCard(v) ? v : shareCard(v)));

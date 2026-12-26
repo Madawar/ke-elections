@@ -16,7 +16,6 @@ import {
     topCountiesLayout,
 } from '@/lib/export/topCountiesLayout';
 import {
-    dialogCopy,
     filenameOf,
     headlineEditable,
     layoutOf,
@@ -725,11 +724,6 @@ describe('sharing "Top 10 counties"', () => {
         expect(shareCards([eleven]).map((c) => [c.key, c.label])).toEqual([
             ['topCounties', 'Top 10 counties'],
         ]);
-        expect(dialogCopy(eleven)).toEqual({
-            title: 'Share top 10 counties',
-            description:
-                'The counties where independents hold the most MCA seats, sized for Instagram or stories.',
-        });
         expect(filenameOf(eleven, 'story')).toBe(
             'kenya-electoral-map-top-counties-ind-mca-story.png',
         );

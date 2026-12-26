@@ -7,6 +7,7 @@ import type { ViewSize } from './sizes';
 import { textWidth, wrapText } from './text';
 import {
     type StripSegment,
+    balanced,
     box,
     cardFrame,
     strip,
@@ -145,7 +146,14 @@ export function votersLayout(
     // The largest size that puts every group's words, on two lines at most, and its voters into
     // the height of the smallest group.
     const wrapped = (at: number) =>
-        card.groups.map((g) => wrapText(g.label, textW, at, Infinity, true));
+        card.groups.map((g) => {
+            const lines = wrapText(g.label, textW, at, Infinity, true);
+            // "women aged 18" and "to 35", not "women aged 18 to" and "35".
+            return balanced(
+                lines.map((text) => ({ x: 0, y: 0, text, size: at, tone: 'ink' })),
+                textW,
+            ).map((l) => l.text);
+        });
     const fits = (at: number) =>
         wrapped(at).every(
             (lines) =>

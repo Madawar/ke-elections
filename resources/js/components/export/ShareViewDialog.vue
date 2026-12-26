@@ -1,9 +1,9 @@
 <script setup lang="ts">
-// "Share this view": the map as filtered now, as a social image with its caption. Pick a size and
-// a theme, edit the headline, then share the image with its caption (phones), download it, or
-// copy the caption. The view is fixed when the dialog opens, so the card does not change under
-// the person. The PNG is made as soon as the preview is ready, so a tap on "Share" reaches the
-// share sheet while the browser still counts it as the person's tap.
+// The share screen: the picture first and large, then the few choices it has. A row of cards for
+// what is in view, a shape, light or dark; the words can be changed under the picture. The view is
+// fixed when it opens, so the card does not change under the person. The PNG is made as soon as the
+// preview is ready, so a tap on "Share" reaches the share sheet while the browser still counts it
+// as the person's tap.
 import { useStorage, watchDebounced } from '@vueuse/core';
 import {
     DialogClose,
@@ -14,12 +14,15 @@ import {
     DialogRoot,
     DialogTitle,
 } from 'reka-ui';
-import { computed, nextTick, ref, shallowRef, watch } from 'vue';
+import { computed, h, nextTick, ref, render, shallowRef, watch } from 'vue';
+import PickerSheet from '@/components/filters/PickerSheet.vue';
+import { useBackCloses } from '@/composables/useBackCloses';
 import { CARD_FONTS } from '@/lib/export/fonts';
 import { siteUrl } from '@/lib/export/format';
 import type { ViewLayout } from '@/lib/export/viewLayout';
 import { FontLoadError, svgToPng } from '@/lib/export/rasterize';
 import {
+    type Picture,
     canShareFiles,
     downloadBlob,
     shareOrDownload,
@@ -27,6 +30,7 @@ import {
 import {
     VIEW_SIZES,
     VIEW_SIZE_LABELS,
+    VIEW_SIZE_USE,
     type ViewSize,
 } from '@/lib/export/sizes';
 import {
@@ -36,7 +40,6 @@ import {
     aspectOf,
     captionOf,
     componentOf,
-    dialogCopy,
     filenameOf,
     headlineEditable,
     headlineWording,
@@ -50,27 +53,48 @@ import {
 import { type ViewMapContext, renderViewMap } from '@/lib/export/viewMap';
 import { seatsInTheme } from '@/lib/export/viewState';
 import { THEMES, type ThemeName } from '@/lib/map/theme';
-import { TIPS, claimTip } from '@/lib/onboarding';
 
 const props = defineProps<{
     /** The card the dialog opens on: any kind in the registry (`lib/export/shareView.ts`). */
     view: ShareableView;
     /**
-     * The "Card" choice: the cards on offer for what is in view, the first being `view` itself
-     * ("This view", then "County leaders", "By the numbers", ...). Absent or one card: no choice.
+     * The row of cards: the ones on offer for what is in view, the first being `view` itself ("This
+     * map", then "County leaders", "By the numbers", ...). Absent or one card: no row.
      */
     cards?: readonly ShareCard[];
     context: ViewMapContext;
 }>();
 const open = defineModel<boolean>('open', { default: false });
+useBackCloses(open);
 
 const options = computed<readonly ShareCard[]>(() =>
     props.cards?.length ? props.cards : shareCards([props.view]),
 );
+const first = () =>
+    options.value.find((o) => o.view === props.view)?.key ??
+    options.value[0].key;
 /** Which card is being made, by its key in `options`. */
-const which = ref(options.value[0].key);
+const which = ref(first());
+const option = computed(() => options.value.find((o) => o.key === which.value));
+/** The place picked to compare with, on the card that has one. */
+const beside = ref<number | null>(null);
+const picking = ref(false);
+const comparing = computed(() => {
+    const compare = option.value?.compare;
+    if (!compare) return null;
+    const code = beside.value ?? compare.with;
+    return {
+        ...compare,
+        code,
+        name:
+            compare.options.find((o) => o.value === String(code))?.label ?? '',
+    };
+});
 const base = computed<ShareableView>(
-    () => options.value.find((o) => o.key === which.value)?.view ?? props.view,
+    () =>
+        (beside.value !== null && option.value?.compare?.view(beside.value)) ||
+        option.value?.view ||
+        props.view,
 );
 
 /**
@@ -96,7 +120,6 @@ const seatView = computed(() => {
     const v = shown.value;
     return v.kind === 'party' ? v : null;
 });
-const copy = computed(() => dialogCopy(base.value));
 
 const HEADLINE_MAX = 120;
 const generated = computed(() => headlineOf(base.value));
@@ -237,7 +260,7 @@ async function build() {
     });
     const keys = slots.map(
         (slot) =>
-            `${which.value}|${s}|${name}|${slot.key}|${slot.box.w}x${slot.box.h}`,
+            `${which.value}|${beside.value ?? ''}|${s}|${name}|${slot.key}|${slot.box.w}x${slot.box.h}`,
     );
     wanted = new Set(keys);
     // Any of this card's maps still to draw: the preview shows none of the maps it had (they may
@@ -294,18 +317,8 @@ async function build() {
     }
 }
 
-// The first time the dialog opens, one line says which size is for what (once ever, after the tour).
-const sizeTip = ref(false);
 watch(
-    open,
-    (isOpen) => {
-        sizeTip.value = isOpen && claimTip('share-dialog');
-    },
-    { immediate: true },
-);
-
-watch(
-    [open, size, themeName, headline, which],
+    [open, size, themeName, headline, which, beside],
     ([isOpen]) => {
         if (isOpen) {
             canShare.value = canShareFiles();
@@ -327,7 +340,8 @@ watch(
     () => {
         images.clear();
         finished.clear();
-        which.value = options.value[0].key;
+        beside.value = null;
+        which.value = first();
         themeName.value = base.value.theme;
         setHeadline(headlineOf(base.value));
     },
@@ -337,16 +351,161 @@ watch(
 watch(
     which,
     () => {
+        beside.value = null;
         setHeadline(headlineOf(base.value));
     },
     { flush: 'sync' },
 );
+watch(beside, () => setHeadline(headlineOf(base.value)), { flush: 'sync' });
 
+// ---- from card to card ---------------------------------------------------------------------
+const row = ref<HTMLElement | null>(null);
+watch(
+    which,
+    () => {
+        (row.value as HTMLElement | null)
+            ?.querySelector('[data-current]')
+            ?.scrollIntoView({ block: 'nearest', inline: 'center' });
+    },
+    { flush: 'post' },
+);
+let from: { x: number; y: number } | null = null;
+const touchStart = (e: TouchEvent) => {
+    const t = e.touches[0];
+    from = e.touches.length === 1 ? { x: t.clientX, y: t.clientY } : null;
+};
+/** A swipe across the picture goes to the next card, or the one before. */
+function touchEnd(e: TouchEvent) {
+    if (!from) return;
+    const t = e.changedTouches[0];
+    const [dx, dy] = [t.clientX - from.x, t.clientY - from.y];
+    from = null;
+    if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    const at = options.value.findIndex((o) => o.key === which.value);
+    const next = options.value[at + (dx < 0 ? 1 : -1)];
+    if (next) which.value = next.key;
+}
+
+// ---- a set of pictures ---------------------------------------------------------------------
+// A county's pictures, made one after another and shared together, to swipe through in a post.
+const set = computed(() => options.value.filter((o) => o.set));
+const setState = shallowRef<
+    | { step: 'idle' }
+    | { step: 'making'; at: number }
+    | { step: 'ready'; pictures: Picture[] }
+>({ step: 'idle' });
+let setToken = 0;
+watch([size, themeName, () => props.cards, open], () => {
+    setToken++;
+    setState.value = { step: 'idle' };
+});
+
+/** One card's PNG, drawn off the screen with its own headline. */
+async function pictureOf(
+    o: ShareCard,
+    s: ViewSize,
+    name: ThemeName,
+): Promise<Picture> {
+    const v = inTheme(o.view, name, props.context);
+    const text = {
+        headline: headlineOf(v),
+        url: siteUrl(v.path),
+        mapAspect: aspectOf(v),
+    };
+    const drawn: Record<string, string> = {};
+    for (const slot of mapSlotsOf(s, v, text))
+        drawn[slot.key] = await renderViewMap(
+            slot.spec,
+            {
+                ...props.context,
+                seats: seatsInTheme(props.context.seats, name),
+            },
+            THEMES[name],
+            slot.box,
+        );
+    const host = document.createElement('div');
+    render(
+        h(componentOf(v), {
+            view: v,
+            size: s,
+            ...text,
+            mapImage: drawn.map ?? null,
+            mapImages: drawn,
+            mapPlaceholder: '',
+            theme: THEMES[name],
+        }),
+        host,
+    );
+    try {
+        const { w, h: height } = VIEW_SIZES[s];
+        return {
+            blob: await svgToPng(
+                host.querySelector('svg')!,
+                w,
+                height,
+                CARD_FONTS,
+            ),
+            filename: filenameOf(v, s),
+        };
+    } finally {
+        render(null, host);
+    }
+}
+
+async function makeSet() {
+    const mine = ++setToken;
+    const pictures: Picture[] = [];
+    // Behind the preview's own maps: one map at a time, whoever asks for it.
+    const work = async () => {
+        for (const [i, o] of set.value.entries()) {
+            if (mine !== setToken) return;
+            setState.value = { step: 'making', at: i + 1 };
+            const sizes = sizesOf(o.view);
+            pictures.push(
+                await pictureOf(
+                    o,
+                    sizes.includes(size.value) ? size.value : sizes[0],
+                    themeName.value,
+                ),
+            );
+        }
+        if (mine === setToken) setState.value = { step: 'ready', pictures };
+    };
+    const job = queue.then(work);
+    queue = job.catch(() => {});
+    try {
+        await job;
+    } catch (error) {
+        console.error(error);
+        if (mine !== setToken) return;
+        setState.value = { step: 'idle' };
+        message.value = 'The pictures could not all be made. Try again.';
+    }
+}
+/** The first press makes them; the second, still the person's own tap, shares them. */
+async function shareSet() {
+    const state = setState.value;
+    if (state.step === 'idle') return void makeSet();
+    if (state.step !== 'ready') return;
+    const result = await shareOrDownload(
+        state.pictures,
+        headlineOf(set.value[0].view),
+        captionOf(
+            set.value[0].view,
+            siteUrl(set.value[0].view.path),
+            'instagram',
+            headlineOf(set.value[0].view),
+        ),
+    );
+    if (result === 'downloaded')
+        message.value = `Saved ${state.pictures.length} pictures`;
+}
+
+// ---- out of the app ------------------------------------------------------------------------
 async function share() {
     if (!blob.value) return;
     const result = await shareOrDownload(
-        blob.value,
-        filename.value,
+        [{ blob: blob.value, filename: filename.value }],
         headline.value,
         caption.value,
     );
@@ -357,15 +516,18 @@ function download() {
     downloadBlob(blob.value, filename.value);
     message.value = `Saved ${filename.value}`;
 }
-async function copyCaption() {
+const words = ref<HTMLDetailsElement | null>(null);
+async function copy(text: string, done: string) {
     try {
-        await navigator.clipboard.writeText(caption.value);
-        message.value = 'Caption copied';
+        await navigator.clipboard.writeText(text);
+        message.value = done;
     } catch {
-        // No clipboard access: select the text so the person can copy it themselves.
+        // No clipboard access: select the text so the person can copy it themselves. It has the link.
+        if (words.value) words.value.open = true;
+        await nextTick();
         captionBox.value?.focus();
         captionBox.value?.select();
-        message.value = 'The caption is selected. Copy it from the box above.';
+        message.value = 'The text is selected. Copy it from the box above.';
     }
 }
 </script>
@@ -375,189 +537,65 @@ async function copyCaption() {
         <DialogPortal>
             <DialogOverlay class="fixed inset-0 z-40 bg-black/40" />
             <DialogContent
-                class="fixed inset-x-0 bottom-0 z-50 flex max-h-[94dvh] flex-col rounded-t-[12px] border border-b-0 border-hairline bg-surface font-display text-ink shadow-lg md:inset-auto md:top-1/2 md:left-1/2 md:w-[640px] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-[12px] md:border-b"
+                class="fixed inset-x-0 top-[max(8px,env(safe-area-inset-top))] bottom-0 z-50 flex flex-col rounded-t-[12px] border border-b-0 border-hairline bg-surface font-display text-ink shadow-lg md:inset-auto md:top-1/2 md:left-1/2 md:h-[min(860px,94dvh)] md:w-[680px] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-[12px] md:border-b"
                 style="font-variation-settings: 'wdth' 92"
             >
-                <div class="flex items-start gap-2 px-4 pt-3">
-                    <div class="min-w-0 flex-1">
-                        <DialogTitle
-                            class="text-[20px] leading-tight font-semibold"
-                            style="font-variation-settings: 'wdth' 100"
-                        >
-                            {{ copy.title }}
-                        </DialogTitle>
-                        <DialogDescription class="text-[14px] text-muted-ink">
-                            {{ copy.description }}
-                        </DialogDescription>
-                    </div>
+                <div class="flex items-center gap-2 px-4 pt-1.5">
+                    <DialogTitle
+                        class="min-w-0 flex-1 text-[20px] leading-tight font-semibold"
+                        style="font-variation-settings: 'wdth' 100"
+                    >
+                        Share a picture
+                    </DialogTitle>
+                    <DialogDescription class="sr-only">
+                        {{ headline }}
+                    </DialogDescription>
                     <DialogClose
-                        class="min-h-11 px-2 text-[14px] underline underline-offset-4"
+                        class="-mr-2 min-h-11 px-2 text-[14px] underline underline-offset-4"
                     >
                         Close
                     </DialogClose>
                 </div>
 
-                <div class="min-h-0 flex-1 overflow-y-auto px-4 pt-3 pb-2">
-                    <fieldset v-if="options.length > 1" class="mb-3">
-                        <legend class="mb-2 text-[15px] font-semibold">
-                            Card
-                        </legend>
-                        <div class="grid grid-cols-2 gap-1.5">
-                            <label
-                                v-for="option in options"
-                                :key="option.key"
-                                class="flex min-h-11 cursor-pointer items-center justify-center rounded-md border px-2 text-center text-[14px] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ink"
-                                :class="
-                                    which === option.key
-                                        ? 'border-ink bg-ground'
-                                        : 'border-hairline'
-                                "
-                            >
-                                <input
-                                    v-model="which"
-                                    type="radio"
-                                    name="view-card"
-                                    class="sr-only"
-                                    :value="option.key"
-                                />
-                                {{ option.label }}
-                            </label>
-                        </div>
-                    </fieldset>
-                    <fieldset>
-                        <legend class="mb-2 text-[15px] font-semibold">
-                            Size
-                        </legend>
-                        <div
-                            class="grid gap-1.5"
+                <fieldset
+                    v-if="options.length > 1"
+                    ref="row"
+                    class="shrink-0 [scrollbar-width:none] overflow-x-auto overscroll-x-contain [&::-webkit-scrollbar]:hidden"
+                >
+                    <legend class="sr-only">Which picture</legend>
+                    <div class="flex w-max gap-1.5 px-4 pb-2">
+                        <label
+                            v-for="o in options"
+                            :key="o.key"
+                            :data-current="which === o.key ? '' : undefined"
+                            class="flex min-h-11 cursor-pointer items-center rounded-md border px-3 text-[14px] whitespace-nowrap has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ink"
                             :class="
-                                sizes.length === 4 ? 'grid-cols-4' : 'grid-cols-2'
+                                which === o.key
+                                    ? 'border-ink bg-ink text-surface'
+                                    : 'border-hairline'
                             "
                         >
-                            <label
-                                v-for="s in sizes"
-                                :key="s"
-                                class="flex min-h-11 cursor-pointer flex-col items-center justify-center rounded-md border px-1 py-1 text-center text-[14px] leading-tight has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ink"
-                                :class="
-                                    size === s
-                                        ? 'border-ink bg-ground'
-                                        : 'border-hairline'
-                                "
-                            >
-                                <input
-                                    v-model="size"
-                                    type="radio"
-                                    name="view-size"
-                                    class="sr-only"
-                                    :value="s"
-                                />
-                                <span>{{ VIEW_SIZE_LABELS[s] }}</span>
-                                <span
-                                    class="text-[12px] text-muted-ink tabular-nums"
-                                    >{{ VIEW_SIZES[s].w }}×{{
-                                        VIEW_SIZES[s].h
-                                    }}</span
-                                >
-                            </label>
-                        </div>
-                        <p
-                            v-if="sizeTip"
-                            role="status"
-                            data-onboarding-tip
-                            class="mt-2 flex items-start gap-2 border-l-4 border-ink pl-3 text-[14px]"
-                        >
-                            <span class="min-w-0 flex-1 pt-2.5">{{
-                                TIPS['share-dialog'].text({})
-                            }}</span>
-                            <button
-                                type="button"
-                                class="min-h-11 shrink-0 px-2 underline underline-offset-4"
-                                @click="sizeTip = false"
-                            >
-                                Got it
-                            </button>
-                        </p>
-                    </fieldset>
-
-                    <fieldset class="mt-3">
-                        <legend class="mb-2 text-[15px] font-semibold">
-                            Colours
-                        </legend>
-                        <div class="grid grid-cols-2 gap-1.5">
-                            <label
-                                v-for="t in ['dark', 'light'] as const"
-                                :key="t"
-                                class="flex min-h-11 cursor-pointer items-center justify-center rounded-md border px-2 text-[14px] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ink"
-                                :class="
-                                    themeName === t
-                                        ? 'border-ink bg-ground'
-                                        : 'border-hairline'
-                                "
-                            >
-                                <input
-                                    v-model="themeName"
-                                    type="radio"
-                                    name="view-theme"
-                                    class="sr-only"
-                                    :value="t"
-                                />
-                                {{ t === 'dark' ? 'Dark' : 'Light' }}
-                            </label>
-                        </div>
-                    </fieldset>
-
-                    <div v-if="editable" class="mt-3">
-                        <div class="flex items-baseline justify-between gap-2">
-                            <label
-                                for="view-headline"
-                                class="text-[15px] font-semibold"
-                                >Headline</label
-                            >
-                            <button
-                                v-if="edited"
-                                type="button"
-                                class="min-h-11 text-[14px] underline underline-offset-4"
-                                data-headline-reset
-                                @click="setHeadline(generated)"
-                            >
-                                {{ wording.reset }}
-                            </button>
-                        </div>
-                        <input
-                            id="view-headline"
-                            v-model="headlineInput"
-                            type="text"
-                            :maxlength="HEADLINE_MAX"
-                            class="mt-1 h-11 w-full rounded-md border border-hairline bg-surface px-3 text-[15px] text-ink focus-visible:outline-2 focus-visible:outline-ink"
-                        />
-                        <p
-                            data-headline-hint
-                            class="mt-1 text-[13px] text-muted-ink"
-                        >
-                            {{ wording.hint }}
-                        </p>
+                            <input
+                                v-model="which"
+                                type="radio"
+                                name="view-card"
+                                class="sr-only"
+                                :value="o.key"
+                            />
+                            {{ o.label }}
+                        </label>
                     </div>
-                    <div v-else class="mt-3">
-                        <h3 class="text-[15px] font-semibold">Headline</h3>
-                        <p data-fixed-headline class="mt-1 text-[15px]">
-                            {{ headline }}
-                        </p>
-                        <p class="mt-1 text-[13px] text-muted-ink">
-                            This card’s headline is fixed, so it stays neutral.
-                        </p>
-                    </div>
+                </fieldset>
 
-                    <p
-                        v-if="rowsHint"
-                        data-rows-hint
-                        class="mt-3 border-l-4 border-ink pl-3 text-[14px]"
-                    >
-                        {{ rowsHint }}
-                    </p>
+                <div
+                    class="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain"
+                >
                     <div
                         ref="card"
                         data-preview
-                        class="mt-3 flex justify-center rounded-md border border-hairline bg-ground p-2 [&>svg]:h-auto [&>svg]:max-h-[46dvh] [&>svg]:w-auto [&>svg]:max-w-full"
+                        class="relative min-h-[17rem] flex-1 border-y border-hairline bg-ground [&>svg]:absolute [&>svg]:inset-3 [&>svg]:m-auto [&>svg]:h-auto [&>svg]:max-h-[calc(100%-1.5rem)] [&>svg]:w-auto [&>svg]:max-w-[calc(100%-1.5rem)] [&>svg]:shadow-[0_0_0_1px_var(--hairline)]"
+                        @touchstart.passive="touchStart"
+                        @touchend.passive="touchEnd"
                     >
                         <component
                             :is="cardComponent"
@@ -571,39 +609,197 @@ async function copyCaption() {
                             :url="url"
                             :theme="theme"
                         />
+                        <p
+                            data-message
+                            aria-live="polite"
+                            class="pointer-events-none absolute inset-x-3 bottom-2 text-center text-[13px]"
+                        >
+                            <span
+                                v-if="message"
+                                class="inline-block rounded-[4px] border border-hairline bg-surface px-2 py-1"
+                                >{{ message }}</span
+                            >
+                        </p>
                     </div>
 
-                    <div class="mt-3">
-                        <label
-                            for="view-caption"
-                            class="text-[15px] font-semibold"
-                            >Caption{{ size === 'x' ? ' for X' : '' }}</label
+                    <div class="shrink-0 px-4">
+                        <p
+                            v-if="rowsHint"
+                            data-rows-hint
+                            class="pt-2 text-[13px] text-muted-ink"
                         >
-                        <textarea
-                            id="view-caption"
-                            ref="captionBox"
-                            :value="caption"
-                            readonly
-                            rows="6"
-                            class="mt-1 w-full resize-none rounded-md border border-hairline bg-ground px-3 py-2 text-[14px] leading-snug text-ink"
-                        />
+                            {{ rowsHint }}
+                        </p>
+                        <button
+                            v-if="comparing"
+                            type="button"
+                            data-compare
+                            class="mt-2 flex min-h-11 w-full items-center gap-2 rounded-md border border-ink px-3 text-left text-[15px]"
+                            @click="picking = true"
+                        >
+                            <span class="text-muted-ink">Beside</span>
+                            <span class="min-w-0 flex-1 truncate font-medium">{{
+                                comparing.name
+                            }}</span>
+                            <span class="underline underline-offset-4"
+                                >Change</span
+                            >
+                        </button>
+                        <div class="pt-2">
+                            <fieldset
+                                class="grid gap-1.5"
+                                :style="{
+                                    gridTemplateColumns: `repeat(${sizes.length}, minmax(0, 1fr))`,
+                                }"
+                            >
+                                <legend class="sr-only">Shape</legend>
+                                <label
+                                    v-for="s in sizes"
+                                    :key="s"
+                                    class="flex min-h-12 cursor-pointer flex-col items-center justify-center rounded-md border px-1 text-center leading-tight has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ink"
+                                    :class="
+                                        size === s
+                                            ? 'border-ink bg-ground'
+                                            : 'border-hairline'
+                                    "
+                                >
+                                    <input
+                                        v-model="size"
+                                        type="radio"
+                                        name="view-size"
+                                        class="sr-only"
+                                        :value="s"
+                                    />
+                                    <span class="text-[14px] font-medium">{{
+                                        VIEW_SIZE_LABELS[s]
+                                    }}</span>
+                                    <span class="text-[12px] text-muted-ink">{{
+                                        VIEW_SIZE_USE[s]
+                                    }}</span>
+                                </label>
+                            </fieldset>
+                        </div>
+
+                        <div class="relative">
+                            <fieldset
+                                class="absolute top-2 right-0 flex overflow-hidden rounded-md border border-hairline"
+                            >
+                                <legend class="sr-only">Colours</legend>
+                                <label
+                                    v-for="t in ['light', 'dark'] as const"
+                                    :key="t"
+                                    class="flex min-h-11 w-14 cursor-pointer items-center justify-center text-[14px] has-[:focus-visible]:outline-2 has-[:focus-visible]:-outline-offset-2 has-[:focus-visible]:outline-ink"
+                                    :class="
+                                        themeName === t
+                                            ? 'bg-ink text-surface'
+                                            : ''
+                                    "
+                                >
+                                    <input
+                                        v-model="themeName"
+                                        type="radio"
+                                        name="view-theme"
+                                        class="sr-only"
+                                        :value="t"
+                                    />
+                                    {{ t === 'dark' ? 'Dark' : 'Light' }}
+                                </label>
+                            </fieldset>
+                            <details ref="words" data-words class="pt-2 pb-1">
+                                <summary
+                                    class="mr-32 flex min-h-11 cursor-pointer items-center text-[14px] underline underline-offset-4"
+                                >
+                                    Change the words
+                                </summary>
+                                <template v-if="editable">
+                                    <div
+                                        class="flex items-baseline justify-between gap-2"
+                                    >
+                                        <label
+                                            for="view-headline"
+                                            class="text-[14px] font-semibold"
+                                            >Headline on the picture</label
+                                        >
+                                        <button
+                                            v-if="edited"
+                                            type="button"
+                                            class="min-h-11 text-[14px] underline underline-offset-4"
+                                            data-headline-reset
+                                            @click="setHeadline(generated)"
+                                        >
+                                            {{ wording.reset }}
+                                        </button>
+                                    </div>
+                                    <input
+                                        id="view-headline"
+                                        v-model="headlineInput"
+                                        type="text"
+                                        :maxlength="HEADLINE_MAX"
+                                        class="mt-1 h-11 w-full rounded-md border border-hairline bg-surface px-3 text-[16px] text-ink focus-visible:outline-2 focus-visible:outline-ink"
+                                    />
+                                    <p
+                                        data-headline-hint
+                                        class="mt-1 text-[13px] text-muted-ink"
+                                    >
+                                        {{ wording.hint }}
+                                    </p>
+                                </template>
+                                <template v-else>
+                                    <p data-fixed-headline class="text-[15px]">
+                                        {{ headline }}
+                                    </p>
+                                    <p class="mt-1 text-[13px] text-muted-ink">
+                                        This card’s headline is fixed, so it
+                                        stays neutral.
+                                    </p>
+                                </template>
+                                <label
+                                    for="view-caption"
+                                    class="mt-3 block text-[14px] font-semibold"
+                                    >Text to post with it{{
+                                        size === 'x'
+                                            ? ', short enough for X'
+                                            : ''
+                                    }}</label
+                                >
+                                <textarea
+                                    id="view-caption"
+                                    ref="captionBox"
+                                    :value="caption"
+                                    readonly
+                                    rows="7"
+                                    class="mt-1 w-full resize-none rounded-md border border-hairline bg-ground px-3 py-2 text-[14px] leading-snug text-ink"
+                                />
+                            </details>
+                        </div>
                     </div>
                 </div>
 
                 <div
-                    class="border-t border-hairline px-4 pt-3 pb-[max(12px,env(safe-area-inset-bottom))]"
+                    class="shrink-0 border-t border-hairline px-4 pt-2.5 pb-[max(10px,env(safe-area-inset-bottom))]"
                 >
-                    <p
-                        class="mb-2 min-h-5 text-[13px] text-muted-ink"
-                        aria-live="polite"
+                    <button
+                        v-if="set.length > 1"
+                        type="button"
+                        data-share-set
+                        class="mb-2 flex h-11 w-full items-center justify-center rounded-md border border-ink px-3 text-[15px] font-medium disabled:opacity-60"
+                        :disabled="setState.step === 'making'"
+                        @click="shareSet"
                     >
-                        {{ message }}
-                    </p>
+                        {{
+                            setState.step === 'making'
+                                ? `Making picture ${setState.at} of ${set.length}`
+                                : setState.step === 'ready'
+                                  ? `${canShare ? 'Share' : 'Save'} the ${set.length} pictures now`
+                                  : `Make all ${set.length} pictures, to swipe through`
+                        }}
+                    </button>
                     <div class="flex gap-2">
                         <button
                             v-if="canShare"
                             type="button"
-                            class="flex h-11 flex-1 items-center justify-center rounded-md bg-ink px-3 text-[15px] font-medium text-surface disabled:opacity-50"
+                            data-share-picture
+                            class="flex h-12 flex-[1.6] items-center justify-center rounded-md bg-ink px-3 text-[16px] font-medium text-surface disabled:opacity-50"
                             :disabled="status !== 'ready'"
                             @click="share"
                         >
@@ -611,7 +807,8 @@ async function copyCaption() {
                         </button>
                         <button
                             type="button"
-                            class="flex h-11 flex-1 items-center justify-center rounded-md px-3 text-[15px] font-medium disabled:opacity-50"
+                            data-save-picture
+                            class="flex h-12 flex-1 items-center justify-center rounded-md px-1 text-[15px] font-medium whitespace-nowrap disabled:opacity-50"
                             :class="
                                 canShare
                                     ? 'border border-hairline'
@@ -620,18 +817,37 @@ async function copyCaption() {
                             :disabled="status !== 'ready'"
                             @click="download"
                         >
-                            Download PNG
+                            {{ canShare ? 'Save' : 'Save picture' }}
                         </button>
                         <button
                             type="button"
-                            class="flex h-11 flex-1 items-center justify-center rounded-md border border-hairline px-3 text-[15px] font-medium"
-                            @click="copyCaption"
+                            data-copy-text
+                            class="flex h-12 flex-1 items-center justify-center rounded-md border border-hairline px-1 text-[15px] font-medium whitespace-nowrap"
+                            @click="copy(caption, 'Text copied')"
                         >
-                            Copy caption
+                            Copy text
+                        </button>
+                        <button
+                            type="button"
+                            data-copy-link
+                            class="flex h-12 flex-1 items-center justify-center rounded-md border border-hairline px-1 text-[15px] font-medium whitespace-nowrap"
+                            @click="copy(url, 'Link copied')"
+                        >
+                            Copy link
                         </button>
                     </div>
                 </div>
             </DialogContent>
         </DialogPortal>
     </DialogRoot>
+    <PickerSheet
+        v-if="comparing"
+        v-model:open="picking"
+        title="Beside which place?"
+        description="In the order of IEBC’s codes."
+        search="Find a place"
+        :options="comparing.options"
+        :chosen="[String(comparing.code)]"
+        @pick="(v) => (beside = Number(v))"
+    />
 </template>

@@ -30,21 +30,25 @@ export function downloadBlob(blob: Blob, filename: string): void {
     setTimeout(() => URL.revokeObjectURL(url), 30_000);
 }
 
+export interface Picture {
+    blob: Blob;
+    filename: string;
+}
+
 /**
- * Share the image as a file where the device supports it, otherwise download it. A cancelled
+ * Share the pictures as files where the device supports it, otherwise download them. A cancelled
  * share sheet is left alone; any other share failure falls back to a download. `text` goes with
- * the file where the receiving app takes it (a caption, say).
+ * the files where the receiving app takes it (a caption, say).
  */
 export async function shareOrDownload(
-    blob: Blob,
-    filename: string,
+    pictures: readonly Picture[],
     title: string,
     text?: string,
 ): Promise<ShareResult> {
-    const file = new File([blob], filename, {
-        type: blob.type || 'image/png',
-    });
-    const files = [file];
+    const files = pictures.map(
+        ({ blob, filename }) =>
+            new File([blob], filename, { type: blob.type || 'image/png' }),
+    );
     let canShare = false;
     try {
         canShare =
@@ -65,6 +69,6 @@ export async function shareOrDownload(
                 return 'cancelled';
         }
     }
-    downloadBlob(blob, filename);
+    for (const p of pictures) downloadBlob(p.blob, p.filename);
     return 'downloaded';
 }

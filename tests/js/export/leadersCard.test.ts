@@ -16,7 +16,6 @@ import {
 import { type LeadersLayout, leadersLayout } from '@/lib/export/leadersLayout';
 import {
     captionOf,
-    dialogCopy,
     headlineOf,
     inTheme,
     isLeadersCard,
@@ -94,7 +93,7 @@ describe('leadersCardView', () => {
         expect(nairobi.mcas).toBeNull();
         expect(nairobi.path).toBe('/county/47?seat=county_seats');
         expect(leadersScopeLine(nairobi)).toBe(
-            'Striped by the parties of its Governor, Senator and Woman Rep',
+            'Stripes: the parties of its Governor, Senator and Woman Rep',
         );
         expect(nairobi.focus).toMatchObject({
             level: 'county',
@@ -475,7 +474,7 @@ describe('leadersLayout', () => {
             'Ward',
         ]);
         expect(leadersScopeLines(nairobi)[0]).toBe(
-            'Striped by the parties of its Governor, Senator and Woman Rep',
+            'Stripes: the parties of its Governor, Senator and Woman Rep',
         );
         for (const c of CARDS)
             for (const size of SIZES)
@@ -489,7 +488,7 @@ describe('leadersLayout', () => {
             'Ward in Mathare constituency, Nairobi City County',
         );
         expect(layout(nairobi, 'square').scopeLine.text).toBe(
-            'Striped by the parties of its Governor, Senator and Woman Rep',
+            'Stripes: the parties of its Governor, Senator and Woman Rep',
         );
     });
 
@@ -574,11 +573,6 @@ describe('LeadersCard', () => {
 describe('sharing a leaders card', () => {
     it('has its own headline, dialog copy, label and file name', () => {
         expect(headlineOf(nairobi)).toBe('County leaders in Nairobi City');
-        expect(dialogCopy(nairobi)).toEqual({
-            title: 'Share leaders card',
-            description:
-                'Who represents Nairobi City, with sources, sized for Instagram, stories or X.',
-        });
         expect(leadersLabel(nairobi)).toBe('County leaders');
         expect(leadersLabel(mathare)).toBe('Leaders');
         expect(viewFilename(nairobi, 'square')).toBe(

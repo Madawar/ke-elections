@@ -6,6 +6,7 @@
 // only draws it.
 import { computed } from 'vue';
 import CardFooter from './CardFooter.vue';
+import CardGround from './CardGround.vue';
 import SampleWatermark from './SampleWatermark.vue';
 import type { BallotsCardView } from '@/lib/export/ballotsCard';
 import { ballotsLayout } from '@/lib/export/ballotsLayout';
@@ -61,7 +62,7 @@ const asOfText = computed(() => formatAsOf(props.view.asOf));
             :font-family="CARD_FONT_FAMILY"
             style="font-variation-settings: 'wdth' 92"
         >
-            <rect :width="layout.w" :height="layout.h" :fill="theme.land" />
+            <CardGround :layout="layout" :theme="theme" />
 
             <g data-strip>
                 <rect

@@ -1,5 +1,5 @@
 // The leaders card: who represents a unit, as a social image in the same four sizes and the same
-// look as "Share this view". It is a third kind of card (`kind: 'leaders'`) beside the seat view
+// look as "This map". It is a third kind of card (`kind: 'leaders'`) beside the seat view
 // and the party card. A county's card is "County leaders in <county>": its map striped by its
 // Governor, Senator and Woman Rep. A constituency's and a ward's are "Leaders of <unit>": the
 // map coloured by MCA, then the MP (or the MCA, then the MP) and the county-wide three. Every
@@ -143,7 +143,7 @@ export function leadersScopeLines(
 ): string[] {
     if (card.stripes)
         return [
-            'Striped by the parties of its Governor, Senator and Woman Rep',
+            'Stripes: the parties of its Governor, Senator and Woman Rep',
             'Governor, Senator and Woman Rep',
             'County',
         ];

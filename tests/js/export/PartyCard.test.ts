@@ -11,7 +11,6 @@ import {
     partyScopeLine,
 } from '@/lib/export/partyCard';
 import { type PartyLayout, partyLayout } from '@/lib/export/partyLayout';
-import { dialogCopy } from '@/lib/export/shareView';
 import { VIEW_SIZES, type ViewSize, viewFilename } from '@/lib/export/sizes';
 import { textWidth } from '@/lib/export/text';
 import { HEADLINE_STRETCH, SPECS, type Box } from '@/lib/export/viewLayout';
@@ -121,16 +120,6 @@ describe('partyCardView', () => {
         expect(partyCardView({ seats: PARTY_SEATS, abbrev: 'NOPE', theme: 'dark' })).toBeNull();
     });
 
-    it('words the share dialog by the card\'s scope', () => {
-        expect(dialogCopy(card('UDA')).description).toContain('The party’s seats across Kenya');
-        const county = dialogCopy(card('UDA', PARTY_SEATS, 'dark', NAIROBI)).description;
-        expect(county).toContain('The party’s seats in Nairobi City');
-        expect(county).not.toContain('across Kenya');
-        expect(dialogCopy(card('UDA', PARTY_SEATS, 'dark', MATHARE)).description).toContain(
-            'The party’s seats in Mathare',
-        );
-    });
-
     it('has the file name of a party card', () => {
         expect(viewFilename(card('UDA'), 'square')).toBe(
             'kenya-electoral-map-party-uda-kenya-square.png',
@@ -228,12 +217,12 @@ describe('partyLayout', () => {
                     for (const b of boxes) expect(apart(head[i], b)).toBe(true);
             });
 
-    it('captions the map "Wards with a <party> MCA", under the map, on every size and scope', () => {
+    it('captions the map "Wards with an MCA from <party>", under the map, on every size and scope', () => {
         for (const [name, c] of cases)
             for (const size of SIZES) {
                 const l = partyLayout(size, c, text(c));
                 const cap = textBox(l.mapCaption);
-                expect(l.mapCaption.text, `${name} ${size}`).toBe(`Wards with a ${c.abbrev} MCA`);
+                expect(l.mapCaption.text, `${name} ${size}`).toBe(`Wards with an MCA from ${c.abbrev}`);
                 expect(l.mapCaption.x, `${name} ${size}`).toBe(l.map.x);
                 expect(cap.y, `${name} ${size}`).toBeGreaterThanOrEqual(l.map.y + l.map.h - 0.5);
                 expect(cap.x + cap.w, `${name} ${size}`).toBeLessThanOrEqual(l.map.x + l.map.w + 0.5);
@@ -354,10 +343,10 @@ describe('PartyCard', () => {
     });
 
     it('prints the map caption under the map, scope-aware', () => {
-        expect(mount(PartyCard, { props: props() }).get('[data-map-caption]').text()).toBe('Wards with a UDA MCA');
+        expect(mount(PartyCard, { props: props() }).get('[data-map-caption]').text()).toBe('Wards with an MCA from UDA');
         const scoped = card('UDA', PARTY_SEATS, 'dark', NAIROBI);
         const w = mount(PartyCard, { props: props({ view: scoped }) });
-        expect(w.get('[data-map-caption]').text()).toBe('Wards with a UDA MCA');
+        expect(w.get('[data-map-caption]').text()).toBe('Wards with an MCA from UDA');
     });
 
     it('shows a placeholder where the map goes until it is drawn', () => {

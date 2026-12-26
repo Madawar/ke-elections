@@ -270,6 +270,27 @@ export function votersCaption(
     ].join('\n');
 }
 
+/** The caption of a card made with the drawing kit: its facts, one to a line, then the source. */
+export function sheetCaption(
+    card: Sourced,
+    lines: readonly string[],
+    url: string,
+    platform: CaptionPlatform,
+    headline: string,
+): string {
+    if (platform === 'x') return xCaption(card, url, headline);
+    return [
+        clip(headline, 300),
+        '',
+        ...lines,
+        '',
+        sourceText(card, 6),
+        url,
+        '',
+        TAGS,
+    ].join('\n');
+}
+
 /**
  * The caption for "Top 10 counties": the fixed headline, the scope, one line per county, the
  * card's note, the source with its date, the link and the tags. On X only the headline, source,

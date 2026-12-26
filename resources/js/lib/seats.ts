@@ -46,6 +46,18 @@ export interface Holder {
     confidence?: string;
 }
 
+/** A term in an elected seat that ended before the next general election. */
+export interface EndedTerm {
+    seat: SeatKey;
+    level: string;
+    code: number;
+    name: string;
+    /** The party they held it for; "IND" for an independent. */
+    party: string;
+    ended_on: string;
+    source_url: string | null;
+}
+
 export interface SeatsData {
     as_of: string | null;
     /** Latest start or end date among the holders: the date the data describes. */
@@ -54,6 +66,8 @@ export interface SeatsData {
     holders: Holder[];
     /** Elected seats whose last term ended with nobody recorded after it (lib/vacancy.ts). */
     vacancies?: Vacancy[];
+    /** The terms that ended since the 2022 election, oldest first. */
+    ended?: EndedTerm[];
     totals: Record<string, Record<string, number>>;
     chambers: {
         national_assembly: Record<string, number>;

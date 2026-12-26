@@ -13,7 +13,6 @@ import { ballotsCaption, xLength } from '@/lib/export/caption';
 import { type Box, type TextItem, footerBlock } from '@/lib/export/layout';
 import {
     componentOf,
-    dialogCopy,
     filenameOf,
     headlineEditable,
     headlineWording,
@@ -619,11 +618,6 @@ describe('the ward card in the registry', () => {
         expect(headlineWording(isukha)).toEqual({
             hint: 'Keep it to the facts, so the image stays neutral.',
             reset: 'Use the default again',
-        });
-        expect(dialogCopy(isukha)).toEqual({
-            title: 'Share who represents this ward',
-            description:
-                'The five elected seats of Isukha West ward and who holds them, with sources, sized for Instagram or stories.',
         });
         expect(filenameOf(isukha, 'story')).toBe('kenya-electoral-map-ward-1046-who-represents-story.png');
         expect(shareCards([isukha]).map((c) => [c.key, c.label])).toEqual([['ballots', 'Who represents']]);

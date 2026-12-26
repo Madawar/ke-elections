@@ -1,4 +1,4 @@
-// Layout for the "Share this view" card, one arrangement per size. Every block is a box in card
+// Layout for the "This map" card, one arrangement per size. Every block is a box in card
 // pixels and every line of text is placed here, so the card component (and the video, which
 // draws the same layout on a canvas) only draws what this returns, and tests can check that
 // nothing overlaps or runs off the card.
@@ -7,6 +7,7 @@
 // shown: Kenya (taller than wide) sits beside the chart, a wide county sits above it. Stories
 // stack map, callouts and chart; X puts the map on the left and the words on the right.
 import { ATTRIBUTION, SEAT_COLOURS } from '@/lib/map/theme';
+import { formatAsOf } from './format';
 import type { Box, FooterFonts, TextItem } from './layout';
 import { footerBlock } from './layout';
 import { type LeadersStripLayout, leadersStrip } from './leadersStrip';
@@ -519,7 +520,8 @@ export function footerHeight(
 ): number {
     const { bottom } = footerBlock(box(0, 0, w, 0), fonts, {
         source: view.source,
-        asOf: view.asOf,
+        // As printed ("16 July 2026"): longer than the date it is made from, so it may wrap.
+        asOf: formatAsOf(view.asOf),
         attribution,
         url,
     });

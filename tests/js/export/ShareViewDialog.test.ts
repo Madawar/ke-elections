@@ -83,7 +83,7 @@ const pick = async (size: string) => {
 };
 const download = () =>
     [...document.querySelectorAll('button')].find(
-        (b) => b.textContent?.trim() === 'Download PNG',
+        (b) => b.textContent?.trim() === 'Save picture',
     )!;
 
 describe('ShareViewDialog', () => {
@@ -155,13 +155,13 @@ describe('ShareViewDialog with a party card', () => {
         document.body.innerHTML = '';
     });
 
-    it('is the same dialog, titled for the party card, with the party card drawn in it', async () => {
+    it('is the same dialog, with the party card drawn in it', async () => {
         const wrapper = mount(ShareViewDialog, {
             props: { view: card, context: partyContext, open: true },
             attachTo: document.body,
         });
         await settle();
-        expect(document.body.textContent).toContain('Share party card');
+        expect(document.body.textContent).toContain('Share a picture');
         const svg = document.querySelector('[data-preview] svg')!;
         expect(svg.textContent).toContain('UDA seats across Kenya');
         expect(svg.querySelectorAll('[data-row]')).toHaveLength(7);
@@ -213,35 +213,27 @@ describe('ShareViewDialog with a party card', () => {
         expect(document.querySelector('[data-rows-hint]')).toBeNull();
         wrapper.unmount();
     });
-    it('says once which size is for what, after the tour, and never again', async () => {
-        const { TOUR_KEY, resetOnboardingState, setFlag, state } =
-            await import('@/lib/onboarding');
-        const open = async () => {
-            const w = mount(ShareViewDialog, {
-                props: { view, context, open: true },
-                attachTo: document.body,
-            });
-            await settle();
-            const tip = document.querySelector('[data-onboarding-tip]');
-            w.unmount();
-            document.body.innerHTML = '';
-            return tip?.textContent ?? null;
-        };
-        localStorage.clear();
-        resetOnboardingState();
-        // Before the tour is done, or during it, there is no tip.
-        expect(await open()).toBeNull();
-        setFlag(TOUR_KEY);
-        state.tourActive = true;
-        expect(await open()).toBeNull();
-        state.tourActive = false;
-        expect(await open()).toContain(
-            'Pick a size: square for feeds, story for TikTok and Reels, wide for X.',
+
+    it('says under each shape where it belongs', async () => {
+        const wrapper = mount(ShareViewDialog, {
+            props: { view, context, open: true },
+            attachTo: document.body,
+        });
+        await settle();
+        const said = [
+            ...document.querySelectorAll('input[name="view-size"]'),
+        ].map((i) =>
+            [...i.closest('label')!.querySelectorAll('span')].map(
+                (x) => x.textContent,
+            ),
         );
-        state.tipShown = false;
-        expect(await open()).toBeNull();
-        resetOnboardingState();
-        localStorage.clear();
+        expect(said).toEqual([
+            ['Square', 'Chats, feeds'],
+            ['Portrait', 'Feeds'],
+            ['Story', 'Status, TikTok'],
+            ['Wide', 'X'],
+        ]);
+        wrapper.unmount();
     });
 });
 
@@ -371,7 +363,6 @@ describe('ShareViewDialog: the leaders card beside the view', () => {
         });
         await settle();
         expect(cardOption('leaders')).toBeNull();
-        expect(document.body.textContent).toContain('Share leaders card');
         expect(
             document.querySelectorAll('[data-preview] [data-leader]'),
         ).toHaveLength(3);
@@ -437,7 +428,6 @@ describe('ShareViewDialog: "By the numbers" beside the national view', () => {
             document.querySelector<HTMLTextAreaElement>('#view-caption')!.value,
         ).toContain('MCAs: 1,450 seats. Most held: UDA 523, ODM 312, Independent 114.');
         expect(download().disabled).toBe(false);
-        expect(document.body.textContent).toContain('Share by the numbers');
     });
 
     it('gives every card the same props, and none of them falls through onto the card as an attribute', async () => {

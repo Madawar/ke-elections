@@ -1,4 +1,4 @@
-// Layout for the party card, one arrangement per size, built from the "Share this view" card's
+// Layout for the party card, one arrangement per size, built from the "This map" card's
 // own pieces (its sizes and safe zones, the ballot-lid strip, the headline block and the footer),
 // so the two kinds of card sit together. Every block and every line of text is placed here and
 // the card component only draws what this returns, so tests can check that nothing overlaps or
