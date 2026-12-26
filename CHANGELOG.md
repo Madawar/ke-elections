@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.0, 26 December 2026
 
 ### A record of every party
 - A party's page now says who leads it (leader, deputies, chair, secretary general, treasurer), who it
