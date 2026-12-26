@@ -11,6 +11,7 @@ import type { ThemeName } from '@/lib/map/theme';
 import { unitPath } from '@/lib/map/urls';
 import type { SeatsData } from '@/lib/seats';
 import type { UnitIndex } from '@/lib/units';
+import { NO_HOLDER, type Vacancy, vacancyLine } from '@/lib/vacancy';
 import { sourceLine, sourceParts } from './format';
 import { BALLOT_ORDER } from './numbersCard';
 
@@ -34,7 +35,13 @@ export interface BallotRow {
     /** "Elected in August 2022", "By-election in November 2025"; null with no holder. */
     since: string | null;
     sourceUrl: string | null;
+    /** Set when nobody holds the seat because the last term ended. */
+    vacancy?: Vacancy;
 }
+
+/** What a seat with no name on it says: since when it is vacant, or that nothing is approved. */
+export const emptySeat = (r: Pick<BallotRow, 'vacancy'>): string =>
+    r.vacancy ? vacancyLine(r.vacancy) : NO_HOLDER;
 
 export interface BallotMap {
     /** The unit the map shows: the county, or the constituency. */
@@ -121,7 +128,8 @@ function rowOf(r: LeaderRow): BallotRow {
         name: h ? h.name : null,
         party,
         since: h ? holderSince(h) : null,
-        sourceUrl: h ? h.sourceUrl : null,
+        sourceUrl: h?.sourceUrl ?? r.vacancy?.source_url ?? null,
+        ...(r.vacancy ? { vacancy: r.vacancy } : {}),
     };
 }
 

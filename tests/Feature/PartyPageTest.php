@@ -70,9 +70,9 @@ test('punctuation in a party name is escaped', function () {
 test('PartyDirectory finds a party by its abbreviation in any case, and never the independents', function () {
     $directory = new PartyDirectory;
 
-    expect($directory->find('spb')?->abbrev)->toBe('SPB')
-        ->and($directory->find('SPB')?->abbrev)->toBe('SPB')
-        ->and($directory->find('osp'))->toBeNull()
+    expect($directory->find('spb')['abbrev'])->toBe('SPB')
+        ->and($directory->find('SPB')['abbrev'])->toBe('SPB')
+        ->and($directory->find('osp'))->toBe($directory->find('spb')) // its abbreviation until 2024
         ->and($directory->find('ind'))->toBeNull()
         ->and($directory->find('missing'))->toBeNull();
 });
@@ -84,7 +84,7 @@ test('the seats data carries what a party profile shows: status, source and form
     expect($spb)->toMatchArray([
         'status' => 'fully registered',
         'source_url' => 'https://example.org/orpp/register',
-        'former_names' => [['abbrev' => 'OSP', 'effective_on' => '2024-03-01']],
+        'former_names' => [['abbrev' => 'OSP', 'name' => null, 'effective_on' => '2024-03-01']],
     ]);
     expect(collect($json)->firstWhere('abbrev', 'SPA')['former_names'])->toBe([]);
     expect(PartyAlias::count())->toBe(1);

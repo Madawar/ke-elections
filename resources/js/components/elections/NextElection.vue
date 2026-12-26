@@ -2,6 +2,7 @@
 // The coming election: how long is left, who is recorded as standing for each seat on this
 // place's ballots, and what it takes for a name to be recorded. Nothing is guessed: a seat with
 // nobody proved says so, with the day it was last checked.
+import PartyLink from '@/components/PartyLink.vue';
 import { computed, onActivated, ref } from 'vue';
 import SourceNote from '@/components/sources/SourceNote.vue';
 import { formatAsOf } from '@/lib/export/format';
@@ -26,6 +27,12 @@ import {
     racesIn,
 } from '@/lib/nominations';
 import { findParty } from '@/lib/party';
+import {
+    type PartyRecords,
+    runningMate,
+    runningMateText,
+    sourceOf,
+} from '@/lib/partyRecord';
 import { type SeatsData, currentHolder } from '@/lib/seats';
 import type { Contest } from '@/lib/elections';
 import type { Unit, UnitIndex } from '@/lib/units';
@@ -35,6 +42,7 @@ const props = defineProps<{
     index: UnitIndex;
     seats: SeatsData;
     nominations: NominationsData | null;
+    records: PartyRecords | null;
     contests: readonly Contest[];
     unit: Unit | null;
 }>();
@@ -87,6 +95,11 @@ const races = computed(() =>
         };
     }),
 );
+/** Only where somebody has named one: a line saying "not yet" under every name would say nothing. */
+const ticketOf = (n: Nominee) =>
+    n.seat === 'president'
+        ? runningMate(props.records, ELECTION_DAY, n.name)
+        : undefined;
 const partyOf = (n: Nominee) => n.party_name ?? 'party not recorded yet';
 const evidence = (n: Nominee) => [
     `${STATUS_LABEL[n.status]}${n.on ? ` on ${formatAsOf(n.on)}` : ''}: `,
@@ -147,7 +160,7 @@ const checked = computed(() => formatAsOf(props.nominations?.checked_on));
                 Who is standing{{ unit ? ` in ${unit.n}` : '' }}
             </h2>
             <p class="mt-1 text-[14px] text-muted-ink">
-                Only names with proof, in alphabetical order.
+                Only names with proof, in alphabetical order of first name.
                 {{ clearedYet
                 }}<template v-if="checked">
                     Last checked {{ checked }}.</template
@@ -209,7 +222,10 @@ const checked = computed(() => formatAsOf(props.nominations?.checked_on));
                                     <span class="font-semibold">{{
                                         n.name
                                     }}</span
-                                    >, {{ partyOf(n) }}
+                                    >,
+                                    <PartyLink :abbrev="n.party">{{
+                                        partyOf(n)
+                                    }}</PartyLink>
                                 </p>
                                 <SourceNote
                                     class="!text-[13px]"
@@ -218,6 +234,22 @@ const checked = computed(() => formatAsOf(props.nominations?.checked_on));
                                 <p v-if="n.notes" class="text-[13px]">
                                     {{ n.notes }}
                                 </p>
+                                <template v-if="ticketOf(n)">
+                                    <p class="text-[13px]" data-running-mate>
+                                        {{
+                                            runningMateText(
+                                                records,
+                                                n,
+                                                ELECTION_DAY,
+                                            )
+                                        }}
+                                        {{ ticketOf(n)!.notes }}
+                                    </p>
+                                    <SourceNote
+                                        class="!text-[13px]"
+                                        :parts="sourceOf(ticketOf(n)!)"
+                                    />
+                                </template>
                             </li>
                         </ul>
                         <p v-else class="mt-1 text-[14px]">

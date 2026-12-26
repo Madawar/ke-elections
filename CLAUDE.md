@@ -52,7 +52,10 @@ Data: `php artisan data:sync` (new and changed files; runs after every `migrate`
 `php artisan data:import <kind> <file.csv> [--dry-run]`; kinds, formats and rules in
 `docs/data-import.md`, sources in `data/sources/README.md`. Past elections and alliances are written by
 `node scripts/data/build-elections.mjs` from `docs/research/`; who is standing in 2027 is kept by hand in
-`data/sources/elections/nominations_2027.csv` (after checking it, set `nominations_checked_on` in `config/data.php`).
+`data/sources/elections/nominations_2027.csv` (after checking it, set `nominations_checked_on` in `config/data.php`), and
+party officials, running mates and disputes in `data/sources/parties/` and `elections/presidential_tickets.csv` (`parties_checked_on`). `php artisan watch:sources`
+reports what is new on the official pages in `config/watch.php` and changes nothing; what to check, and how often, is in
+`docs/research/monitor/README.md`.
 
 ## Rules that are not negotiable
 - Join everything on IEBC codes (county 1–47, constituency 1–290, ward 1–1450), never on names.

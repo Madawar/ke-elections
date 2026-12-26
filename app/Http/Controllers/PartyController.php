@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Support\PartyDirectory;
 use App\Support\UnitDirectory;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -19,25 +20,30 @@ class PartyController extends Controller
 
     public function __construct(private PartyDirectory $parties, private UnitDirectory $units) {}
 
-    public function show(Request $request, string $abbrev): Response
+    public function show(Request $request, string $abbrev): Response|RedirectResponse
     {
         $party = $this->parties->find($abbrev);
         abort_if($party === null, 404);
+        // An abbreviation the party had before (`/party/tep`): its page is under the one it has now.
+        if (strtolower($party['abbrev']) !== strtolower($abbrev)) {
+            return redirect('/party/'.strtolower($party['abbrev'])
+                .($request->getQueryString() ? '?'.$request->getQueryString() : ''), 301);
+        }
 
-        $name = sprintf('%s (%s)', $party->name, $party->abbrev);
+        $name = sprintf('%s (%s)', $party['name'], $party['abbrev']);
         $scope = $this->scope($request->query('in'));
         $in = $scope ? sprintf(' in %s', $scope['name']) : '';
 
         return Inertia::render('Map', [
             'unit' => null,
-            'party' => ['abbrev' => $party->abbrev, 'name' => $party->name],
+            'party' => $party,
         ])->withViewData('meta', [
             'title' => sprintf('%s%s — %s', $name, $in, self::SITE),
             'description' => $scope
                 ? sprintf('Seats held by %s%s: governor, senator, woman rep, MPs and MCAs, with sources.', $name, $in)
                 : sprintf('Seats held by %s: governors, senators, woman reps, MPs and MCAs, with sources.', $name),
             // Always the lower-case address, whatever case the visitor typed.
-            'url' => rtrim((string) config('app.url'), '/').'/party/'.strtolower($party->abbrev)
+            'url' => rtrim((string) config('app.url'), '/').'/party/'.strtolower($party['abbrev'])
                 .($scope ? sprintf('?in=%s-%d', $scope['level'], $scope['code']) : ''),
         ]);
     }

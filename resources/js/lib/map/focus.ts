@@ -41,6 +41,8 @@ const LABEL_LAYERS = [
     'labels-county',
     'labels-province',
 ] as const;
+/** Their own filter already keeps to the units inside the focus (lib/map/circles.ts). */
+const CIRCLES = ['circles', 'circle-labels'] as const;
 const TOWN_LAYERS = ['towns', 'towns-dot'] as const;
 const STATION_LAYERS = ['stations-dot', 'stations-label'] as const;
 
@@ -48,6 +50,7 @@ const STATION_LAYERS = ['stations-dot', 'stations-label'] as const;
 export const FOCUS_LAYERS: readonly string[] = [
     ...GEOMETRY_LAYERS,
     ...LABEL_LAYERS,
+    ...CIRCLES,
     ...TOWN_LAYERS,
     ...STATION_LAYERS,
 ];
@@ -84,7 +87,7 @@ const inCodes = (codes: number[]): FilterSpecification =>
         : HIDDEN;
 
 /** The units inside the selection, by level. */
-function inside(sel: FocusSelection, index: UnitIndex) {
+export function inside(sel: FocusSelection, index: UnitIndex) {
     let constituencies: Unit[] = [];
     let wards: Unit[] = [];
     if (sel.level === 'county') {
@@ -141,6 +144,8 @@ export function focusFilters(
     };
     for (const id of GEOMETRY_LAYERS)
         out[id] = surroundings ? null : own[SOURCE_OF_LAYER[id]];
+
+    for (const id of CIRCLES) out[id] = null;
 
     out['labels-province'] = HIDDEN;
     out['labels-county'] = level === 'county' ? inCodes([code]) : HIDDEN;

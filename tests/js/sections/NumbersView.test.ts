@@ -92,7 +92,7 @@ describe('the ranked bars', () => {
         const offer = () =>
             w
                 .findAll('button')
-                .find((b) => b.text() === 'Colour the map by this');
+                .find((b) => b.text() === 'Show on the map');
         await offer()!.trigger('click');
         expect(w.emitted('showOnMap')).toEqual([['voters']]);
         await w.get('[data-chart="ranked"] select').setValue('women');

@@ -18,6 +18,7 @@ import {
     type BallotRow,
     type BallotsCardView,
     ballotsScopeLines,
+    emptySeat,
 } from './ballotsCard';
 import type { Box, FooterFonts, TextItem } from './layout';
 import type { ViewSize } from './sizes';
@@ -48,7 +49,7 @@ export interface BallotSeatItem {
     /** True: the place is drawn as a span after the seat, `titleGap` after it. */
     titleInline: boolean;
     titleGap: number;
-    /** The name, on one line or more (never cut); "No approved data yet" for a vacant seat. */
+    /** The name, on one line or more (never cut); for a seat with none, what `emptySeat` says. */
     name: TextItem[];
     /** The party's chip; null when the record names no party. */
     chip: (Box & { colour: string }) | null;
@@ -84,8 +85,6 @@ export interface BallotsText {
     /** The card's link, as the footer prints it. */
     url: string;
 }
-
-const VACANT = 'No approved data yet';
 
 /** The type scales tried, largest first: every seat on the card uses the same one. */
 const SCALES = [1.12, 1.08, 1.04, 1, 0.96, 0.92, 0.88, 0.84, 0.8];
@@ -184,8 +183,8 @@ function seatAt(
 
     const name: TextItem[] = [];
     if (row.name === null) {
-        for (const line of wrapText(VACANT, w, f.party)) {
-            at += Math.round(f.party * 1.5);
+        for (const line of wrapText(emptySeat(row), w, f.party, Infinity)) {
+            at += Math.round(f.party * (name.length ? 1.25 : 1.5));
             name.push({ x, y: at, text: line, size: f.party, tone: 'muted' });
         }
         return {

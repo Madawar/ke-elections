@@ -12,6 +12,7 @@ import type { MixRow } from './seatMix';
 import { formatAsOf } from './format';
 import { fitFontSize, textWidth, wrapText } from './text';
 import type { ViewState } from './viewState';
+import { NO_HOLDER, vacancyLine, vacancyShort } from '@/lib/vacancy';
 
 export interface MixBarSegment extends Box {
     key: string;
@@ -322,7 +323,10 @@ export function mixRows(
     // Holder names share one size too, wrapping onto a second line when they must.
     let hSize = size;
     const holders = rows.map((r) =>
-        r.kind === 'holder' ? (r.holder?.name ?? 'No approved data yet') : '',
+        r.kind === 'holder'
+            ? (r.holder?.name ??
+              (r.vacancy ? vacancyShort(r.vacancy) : NO_HOLDER))
+            : '',
     );
     while (hSize > floor && widest(holders, hSize, false) > midW) hSize--;
     const holderLines = holders.map((t) => wrapText(t, midW, hSize, 2));
@@ -455,7 +459,8 @@ export interface HolderBlockLayout {
 
 /**
  * One seat: who holds it. The seat, the holder's name exactly as the data spells it, the party
- * with its colour, since when, and the source; or "No approved data yet" with nothing invented.
+ * with its colour, since when, and the source; or since when the seat is vacant; or "No approved
+ * data yet" with nothing invented.
  * Laid out from `y` across `w`; `box.h` is the height it takes.
  */
 export function holderBlock(
@@ -522,11 +527,12 @@ export function holderBlock(
     } else {
         at += Math.round(f.name * 0.15);
         line(
-            'No approved data yet',
-            Math.round(f.name * 0.8),
+            single.vacancy ? vacancyLine(single.vacancy) : NO_HOLDER,
+            Math.round(f.name * (single.vacancy ? 0.62 : 0.8)),
             'muted',
             600,
             1.2,
+            5,
         );
         chip = { x: tx, y: at, w: 0, h: 0, colour: theme.noData };
         line(`Source: ${view.source}`, f.sub, 'muted', 400, 1.6);

@@ -216,6 +216,10 @@ export function createFocusHistory(
             stack[at] = { path, focus };
             port.replace(path, focus);
         },
+        /** The section shown by the entry before this one, if it is one (a link there opened this). */
+        get pageBefore(): TabPage | null {
+            return tabPageFrom(stack[at - 1]?.path ?? '');
+        },
         /** Where we are among this page's entries (0 is the first: Back from there leaves). */
         get index() {
             return at;

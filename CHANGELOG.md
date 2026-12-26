@@ -1,5 +1,38 @@
 # Changelog
 
+## 0.7.0, 26 December 2026
+
+### A record of every party
+- A party's page now says who leads it (leader, deputies, chair, secretary general, treasurer), who it
+  has for president in 2027 and with which running mate, and what it did at the elections of 2013, 2017
+  and 2022. An office nobody has confirmed is left out, and one the party has not confirmed yet says so.
+- **Disputes, step by step:** nine of them, from the name Linda Mwananchi and who leads what in Linda
+  Mwananchi Movement and The Mwananchi Party to ODM's secretary general and ANC's merger into UDA. Each
+  gives the question, every side in its own words, the dated steps and what nobody has decided, each
+  with its source. The same record is on the page of every party in it.
+- Parties of past elections (TNA, URP, UDF and others) have a page too, and an old abbreviation leads to
+  the party's page of today. Muungano Party is The Mwananchi Party since 10 September 2026.
+- Running mates are shown beside the candidates of past elections and, where one has been named, of 2027.
+- Party names in the app are links, and Back returns to the page you were reading.
+
+### What changes on the ground
+- **Vacant seats** are shown as vacant, with since when, the day of the by-election and the notice: on
+  the place's page, in Places, in the legend and on share cards. Migwani ward in Kitui has had no MCA
+  since 6 August 2026 and votes on 12 January 2027. After that day the app says the result is not
+  recorded yet, rather than announcing a vote that is over.
+- **Handbook:** the day voter registration stops (13 May 2027, as IEBC plans it), where to register in the
+  mass registration from 11 January, moving your vote to another place by 12 May, IEBC's other dates
+  for checking your details, and the Malindi High Court ruling on the election date.
+- **`php artisan watch:sources`** looks at the lists of IEBC, the Registrar of Political Parties and
+  Parliament every Monday and reports what is new. It imports and publishes nothing: a person reads the
+  document and updates the data. With `WATCH_MAIL_TO` set, the report is mailed.
+- Senators, woman representatives and MPs were checked against Parliament's lists and the by-election
+  notices, and governors against the Council of Governors' list and news reports: all 431 are right.
+
+### The map
+- Registered voters are drawn as circles, sized by the number of voters, for counties, constituencies or
+  wards. Colouring by a seat can size its circles by voters too.
+
 ## 0.6.0, 25 December 2026
 
 ### Elections, a fifth section

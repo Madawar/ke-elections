@@ -10,6 +10,7 @@ import {
     type McaSummary,
     leaderSources,
     leadersFor,
+    mcaParts,
     mcaSummary,
 } from '@/lib/leaders';
 import { COUNTY_SEATS } from '@/lib/map/colouring';
@@ -160,7 +161,6 @@ export const leadersScopeLine = (
 export function mcaMixLabel(card: Pick<LeadersCardView, 'mcas'>): string {
     const m = card.mcas;
     if (!m) return '';
-    const parts = m.parties.map((p) => `${p.label} ${p.count}`);
-    if (m.held < m.wards) parts.push(`no approved data yet ${m.wards - m.held}`);
+    const parts = mcaParts(m);
     return `MCAs in ${m.wards} ${m.wards === 1 ? 'ward' : 'wards'}${parts.length ? `: ${parts.join(', ')}` : ''}`;
 }

@@ -145,6 +145,7 @@ const GENERAL = { 2013: '2013-03-04', 2017: '2017-08-08' };
         // Renamed since: the name it stood under then.
         ['NARC-K', 'National Rainbow Coalition – Kenya'],
         ['WDM-K', 'Wiper Democratic Movement – Kenya'],
+        ['MP', 'Muungano Party'],
         ['IND', 'Independent'],
     ]);
     for (const w of winners) {
@@ -185,8 +186,9 @@ const wholeDates = (row) => {
     return row;
 };
 /** Abbreviations as the results spell them. */
-// The Equitable Party (TEP) is the Linda Mwananchi Movement since 4 December 2026.
-const ABBREV = { 'New FORD-K': 'NFK', 'FORD-People': 'FORD-P', TEP: 'LMM' };
+// The Equitable Party (TEP) is the Linda Mwananchi Movement since 4 December 2026, and Muungano
+// Party (MP) is The Mwananchi Party since 10 September 2026.
+const ABBREV = { 'New FORD-K': 'NFK', 'FORD-People': 'FORD-P', TEP: 'LMM', MP: 'TMP' };
 
 // What each alliance on the page is, in our words. An agreement known from one newsroom only, or
 // that the Registrar turned down, is left to the research notes. `kind` is overridden where the

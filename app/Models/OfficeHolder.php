@@ -19,8 +19,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $basis
  * @property CarbonImmutable $started_on
  * @property CarbonImmutable|null $ended_on
+ * @property CarbonImmutable|null $by_election_on when the seat this term left vacant is voted for
  * @property string $confidence
  * @property string $source_url
+ * @property string|null $vacancy_source_url the notice that the seat is vacant
  * @property string|null $notes
  * @property int|null $import_batch_id
  * @property-read Party|null $party
@@ -36,6 +38,7 @@ class OfficeHolder extends Model
             'party_id' => 'integer',
             'started_on' => 'date',
             'ended_on' => 'date',
+            'by_election_on' => 'date',
         ];
     }
 

@@ -49,6 +49,8 @@ describe('the list of sources', () => {
             ['p3sivVm8LM', 'data/sources/holders/national_assembly.csv'],
             ['t5KQ6O4YGp', 'data/sources/holders/mca.csv'],
             ['Fully-registered-political-parties', 'data/sources/parties.csv'],
+            ['uda.ke', 'data/sources/parties/officials.csv'],
+            ['odm.co.ke', 'data/sources/parties/officials.csv'],
             ['4TH%20MARCH', 'data/sources/elections/presidential_county.csv'],
             ['m3f8arLNjp', 'data/sources/elections/presidential_county.csv'],
             ['siEABKREDq', 'data/sources/elections/presidential_county.csv'],

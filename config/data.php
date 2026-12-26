@@ -19,4 +19,11 @@ return [
     'next_election' => 2027,
     'nominations_checked_on' => '2026-12-25',
 
+    /*
+    | The day the parties' officials, running mates and disputes were last checked against their
+    | sources (data/sources/parties/). Change it with every update of those files.
+    */
+
+    'parties_checked_on' => '2026-12-25',
+
 ];

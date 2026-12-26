@@ -135,8 +135,24 @@ export function sourceGroups(
                     about: 'Names, abbreviations and registration. The colours on the map only tell parties apart; they are not the parties’ own.',
                     links: [
                         {
-                            title: 'Fully registered political parties, November 2026',
-                            url: 'https://orpp.or.ke/wp-content/uploads/2025/08/Fully-registered-political-parties-November-2026.pdf',
+                            title: 'Fully registered political parties, 30 November 2026',
+                            url: 'https://orpp.or.ke/wp-content/uploads/2025/08/Fully-registered-political-parties_November_30_2026.pdf',
+                        },
+                    ],
+                },
+                {
+                    id: 'party-records',
+                    title: 'Party officials, running mates and disputes',
+                    publisher: 'The parties, tribunal reports and newsrooms',
+                    about: 'The Registrar publishes no list of party officials, so a name comes from the party’s own page or from two reports. Each side of a dispute is given with its own source, and each step links to its own. A step that rests on one report says so.',
+                    links: [
+                        {
+                            title: 'UDA, party leadership',
+                            url: 'https://uda.ke/about-uda/team/',
+                        },
+                        {
+                            title: 'ODM, party leadership',
+                            url: 'https://odm.co.ke/about/leadership',
                         },
                     ],
                 },

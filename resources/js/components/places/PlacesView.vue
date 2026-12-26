@@ -12,6 +12,7 @@ import {
     type Within,
     levelInside,
     listPlaces,
+    matchesElsewhere,
     partyOptions,
     withinFor,
 } from '@/lib/places';
@@ -28,6 +29,7 @@ import {
     measuresAt,
 } from '@/lib/stats';
 import type { Unit, UnitIndex } from '@/lib/units';
+import { midSentence, vacancyShort } from '@/lib/vacancy';
 import SourceNote from '@/components/sources/SourceNote.vue';
 import SelectField from './SelectField.vue';
 
@@ -40,7 +42,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{
     pick: [unit: Unit];
-    showOnMap: [stat: StatKey];
+    showOnMap: [stat: StatKey, level: MapLevel];
     /** "All sources": the list of every dataset. */
     sources: [];
 }>();
@@ -156,6 +158,19 @@ const parties = computed(() =>
     ),
 );
 const seatLabel = computed(() => SEAT_LABEL[LEVEL_SEAT[filter.value.level]]);
+const LEVEL_WORD = {
+    county: 'county',
+    constituency: 'constituency',
+    ward: 'ward',
+} as const;
+const elsewhere = computed(() =>
+    matchesElsewhere(props.index, filter.value.query),
+);
+/** The same name at another level, in all of Kenya. */
+function lookIn(level: MapLevel) {
+    filter.value = { ...filter.value, within: null, party: '' };
+    setLevel(level);
+}
 
 const nameOf = (within: Within) =>
     (within && props.index.get(within.level, within.code)?.n) ?? '';
@@ -411,10 +426,11 @@ const hasFigures = computed(() => measures.value.length > 0);
             <button
                 v-if="isStatKey(filter.sort)"
                 type="button"
-                class="min-h-11 text-[14px] underline underline-offset-4"
-                @click="emit('showOnMap', filter.sort)"
+                data-show-on-map
+                class="min-h-11 rounded-md border border-hairline px-3 text-[14px]"
+                @click="emit('showOnMap', filter.sort, filter.level)"
             >
-                Colour the map by this
+                Show on the map
             </button>
         </div>
 
@@ -454,7 +470,9 @@ const hasFigures = computed(() => measures.value.length > 0);
                     </span>
                     <span
                         class="mt-1 block text-[13px] text-muted-ink"
-                        :class="r.parents || r.holder ? '' : 'hidden'"
+                        :class="
+                            r.parents || r.holder || r.vacancy ? '' : 'hidden'
+                        "
                     >
                         <span v-if="r.parents">{{ r.parents }}</span>
                         <span v-if="r.holder" class="flex items-center gap-1.5">
@@ -476,12 +494,37 @@ const hasFigures = computed(() => measures.value.length > 0);
                                 }}</span
                             >
                         </span>
+                        <span v-else-if="r.vacancy" class="block"
+                            >{{ seatLabel }}
+                            {{ midSentence(vacancyShort(r.vacancy)) }}</span
+                        >
                     </span>
                 </button>
             </li>
         </ul>
         <div v-else class="border-t border-hairline py-6 text-[15px]">
-            <p>No place matches these filters.</p>
+            <template v-if="elsewhere.length">
+                <p>
+                    Nothing in this list matches “{{ filter.query.trim() }}”. In
+                    all of Kenya:
+                </p>
+                <button
+                    v-for="m in elsewhere"
+                    :key="m.level"
+                    type="button"
+                    :data-elsewhere="m.level"
+                    class="block min-h-11 underline underline-offset-4"
+                    @click="lookIn(m.level)"
+                >
+                    {{ m.count }}
+                    {{
+                        m.count === 1
+                            ? `${LEVEL_WORD[m.level]} matches`
+                            : `${LEVEL_PLURAL[m.level]} match`
+                    }}
+                </button>
+            </template>
+            <p v-else>No place matches these filters.</p>
             <button
                 type="button"
                 class="min-h-11 underline underline-offset-4"

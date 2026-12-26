@@ -11,6 +11,7 @@ import {
 } from '@/lib/elections';
 import type { ThemeName } from '@/lib/map/theme';
 import { type NominationsData, loadNominations } from '@/lib/nominations';
+import type { PartyRecords } from '@/lib/partyRecord';
 import type { SeatsData } from '@/lib/seats';
 import type { TabPage } from '@/lib/tabs';
 import type { Unit, UnitIndex } from '@/lib/units';
@@ -26,6 +27,10 @@ const props = defineProps<{
     unit: Unit | null;
     /** The address of the county outlines (public/boundaries/). */
     outlinesUrl: string;
+    /** Running mates, among other things; the pages do without until it has loaded. */
+    records?: PartyRecords | null;
+    /** The party to pick out in Alliances. */
+    follow?: string | null;
 }>();
 const emit = defineEmits<{
     page: [page: TabPage];
@@ -104,6 +109,7 @@ const ready = computed(
             :index="index"
             :seats="seats"
             :nominations="nominations"
+            :records="records ?? null"
             :contests="elections?.contests ?? []"
             :unit="unit"
             @handbook="emit('page', 'handbook')"
@@ -116,6 +122,7 @@ const ready = computed(
                 :seats="seats"
                 :elections="elections!"
                 :outlines="outlines"
+                :records="records ?? null"
                 :theme="theme"
                 :unit="unit"
                 @go="(u) => emit('go', u)"
@@ -125,6 +132,7 @@ const ready = computed(
                 :elections="elections!"
                 :seats="seats"
                 :checked-on="nominations?.checked_on ?? null"
+                :follow="follow"
             />
         </template>
         <p v-else-if="loading" class="py-6 text-[15px] text-muted-ink">

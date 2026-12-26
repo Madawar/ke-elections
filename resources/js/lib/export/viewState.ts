@@ -6,6 +6,7 @@
 // `ViewState` union later with its own `kind`; the card and caption switch on `kind`.
 import { type LeaderRow, leaderSources, leadersFor } from '@/lib/leaders';
 import { SEAT_LABEL, buildLegend, shareOf } from '@/lib/legend';
+import type { Circles } from '@/lib/map/circles';
 import {
     COUNTY_SEATS,
     type SeatKey,
@@ -28,7 +29,13 @@ import {
 } from '@/lib/seats';
 import { SEAT_TITLE } from '@/lib/search';
 import type { Level, UnitIndex } from '@/lib/units';
-import { sourceLine, sourceParts } from './format';
+import {
+    type Vacancy,
+    midSentence,
+    vacancyOf,
+    vacancyShort,
+} from '@/lib/vacancy';
+import { formatAsOf, joinSources, sourceLine, sourceParts } from './format';
 import { type SeatMix, seatMix } from './seatMix';
 
 export const SEAT_KEYS = Object.keys(SEAT_LABEL) as SeatKey[];
@@ -116,8 +123,17 @@ export interface PartyView {
     /** The same sources one by one, for text that has to stay short (the X caption). */
     sources: string[];
     sample: boolean;
-    /** The deep link to this view: unit path plus `?seat=…&parties=…`. */
+    /** The seats are circles sized by their registered voters, not filled areas. */
+    sized: SizedSeats | null;
+    /** The deep link to this view: unit path plus `?seat=…&parties=…` (and `&size=voters`). */
     path: string;
+}
+
+/** "Size by registered voters" as a card draws it, with the date of the voters' numbers. */
+export interface SizedSeats {
+    circles: Circles;
+    /** "YYYY-MM-DD" */
+    asOf: string;
 }
 
 export interface SingleSeat {
@@ -133,6 +149,8 @@ export interface SingleSeat {
         since: string | null;
         source: string;
     } | null;
+    /** Set when nobody holds the seat because the last term ended. */
+    vacancy?: Vacancy;
 }
 
 export type ViewState = PartyView;
@@ -151,6 +169,8 @@ export interface SnapshotInput {
     mpOutlines?: boolean;
     /** The highlight of the MP outlines. */
     onlyMp?: readonly string[];
+    /** The map shows the seats as circles sized by their voters. */
+    sized?: SizedSeats | null;
 }
 
 const fmt = (n: number) => n.toLocaleString('en-GB');
@@ -193,7 +213,7 @@ export function viewPath(
 export function parseViewQuery(
     search: string,
     seats: SeatsData,
-): { seat: SeatMode | null; parties: string[] } {
+): { seat: SeatMode | null; parties: string[]; sized: boolean } {
     const q = new URLSearchParams(search);
     const raw = q.get('seat');
     // `seat=county_seats` is the striped view of the three county seats.
@@ -219,7 +239,11 @@ export function parseViewQuery(
         const known_ = known.get(t);
         return known_ ? [known_] : [];
     });
-    return { seat, parties: seat ? [...new Set(parties)] : [] };
+    return {
+        seat,
+        parties: seat ? [...new Set(parties)] : [],
+        sized: !!seat && seat !== COUNTY_SEATS && q.get('size') === 'voters',
+    };
 }
 
 /**
@@ -249,6 +273,7 @@ export function snapshotView({
     sample = false,
     mpOutlines = true,
     onlyMp = [],
+    sized = null,
 }: SnapshotInput): PartyView {
     const scope = legendScope(index, seat, focus);
     const legend = buildLegend(
@@ -320,10 +345,6 @@ export function snapshotView({
 
     const focusUnit = focus ? index.get(focus.level, focus.code) : undefined;
     const single = singleSeat(seats, seat, scope);
-    const holdersInView = seats.holders.filter(
-        (h) =>
-            h.seat === seat && h.party && (!scope || scope.codes.has(h.code)),
-    );
     const leaders = cardLeaders(seats, index, seat, focusUnit ? focus : null);
     // The MP outlines are drawn inside a county or a constituency, over its wards.
     const outline =
@@ -352,9 +373,14 @@ export function snapshotView({
     // sources join the footer's.
     const outlineScope = outline && focus ? legendScope(index, 'mp', focus) : null;
     const sourceUrls = [
-        ...holdersInView.map((h) => h.source_url),
+        ...seatSources(seats, seat, scope?.codes),
         ...leaderSources(leaders),
         ...(outlineScope ? seatSources(seats, 'mp', outlineScope.codes) : []),
+    ];
+    // The register is IEBC's too, but another document with a date of its own.
+    const sources = [
+        ...sourceParts(sourceUrls),
+        ...(sized ? [`IEBC voter register (${formatAsOf(sized.asOf)})`] : []),
     ];
 
     return {
@@ -390,14 +416,15 @@ export function snapshotView({
         highlights,
         parties: perParty.map((r) => party(r.abbrev)),
         asOf: seats.data_as_of ?? seats.as_of ?? null,
-        source: sourceLine(sourceUrls),
-        sources: sourceParts(sourceUrls),
+        source: joinSources(sources),
+        sources,
         sample,
-        path: viewPath(seat, focus && focusUnit ? focus : null, only, {
+        sized,
+        path: `${viewPath(seat, focus && focusUnit ? focus : null, only, {
             members: legend.members.other ?? [],
             uncoloured: (a) =>
                 !hasOwnColour(a, partyColours(seats).get(a) ?? OTHER),
-        }),
+        })}${sized ? '&size=voters' : ''}`,
     };
 }
 
@@ -413,6 +440,7 @@ function singleSeat(
         (x) =>
             x.seat === seat && x.level === SEAT_LEVEL[seat] && x.code === code,
     );
+    const vacancy = h ? undefined : vacancyOf(seats, seat, code);
     const colours = partyColours(seats);
     const name = (abbrev: string) =>
         abbrev === INDEPENDENT
@@ -429,6 +457,7 @@ function singleSeat(
                   source: sourceLine([h.source_url]),
               }
             : null,
+        ...(vacancy ? { vacancy } : {}),
     };
 }
 
@@ -477,6 +506,7 @@ export function withTheme(
         sample: view.sample,
         mpOutlines: view.outline,
         onlyMp: view.onlyMp,
+        sized: view.sized,
     });
 }
 
@@ -497,6 +527,10 @@ const LEVEL_SUFFIX: Record<Level, string> = {
  * Mathare constituency" for a single seat), plus what is highlighted.
  */
 export function scopeLineFor(view: ViewState): string {
+    const line = scopeText(view);
+    return view.sized ? `${line}, circles sized by registered voters` : line;
+}
+function scopeText(view: ViewState): string {
     const place = view.scope
         ? `${view.scope.name}${LEVEL_SUFFIX[view.scope.level]}`
         : 'Kenya';
@@ -524,6 +558,8 @@ export function scopeLineFor(view: ViewState): string {
 export function headlineFor(view: ViewState): string {
     const where = view.scope ? `in ${view.scope.name}` : 'across Kenya';
     const prefix = `${view.seatLabel} seats ${where}`;
+    if (view.single?.vacancy)
+        return `${view.seatLabel} seat ${where}: ${midSentence(vacancyShort(view.single.vacancy))}`;
     if (view.total === 0) return `${prefix}: no approved data yet`;
     const h = view.highlights;
     if (h.length) {

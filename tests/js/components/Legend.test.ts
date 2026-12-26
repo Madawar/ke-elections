@@ -45,6 +45,7 @@ const mountLegend = (props = {}) =>
             title: 'MP seats by party',
             chipLabel: 'MP seats',
             rows,
+            sized: null,
             ...props,
         },
     });
@@ -450,6 +451,34 @@ describe('Legend as a bar chart', () => {
             expect(li.get('[aria-pressed]').attributes('aria-pressed')).toBe('true');
             expect(li.get('[data-party-details]').attributes('aria-pressed')).toBeUndefined();
         });
+    });
+});
+
+describe('Legend: circles sized by voters', () => {
+    beforeEach(() => localStorage.clear());
+
+    it('offers the switch first, and only where a size means something', async () => {
+        expect(mountLegend().find('[data-size-by-voters]').exists()).toBe(
+            false,
+        );
+        const w = mountLegend({ sized: false });
+        const size = w.get('[data-size-by-voters]');
+        expect(
+            w.get('.overflow-y-auto').element.firstElementChild,
+        ).toBe(size.element);
+        expect(w.find('[data-size-note]').exists()).toBe(false);
+        await size.trigger('click');
+        expect(w.emitted('size')).toEqual([[true]]);
+    });
+
+    it('says that the size is people and the colour a party, two facts and not one', () => {
+        const note = mountLegend({ sized: true })
+            .get('[data-size-note]')
+            .text()
+            .replace(/\s+/g, ' ');
+        expect(note).toBe(
+            'Colour is the party that holds the seat. Size is every registered voter in the place, not votes for that party.',
+        );
     });
 });
 

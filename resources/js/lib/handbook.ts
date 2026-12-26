@@ -1,11 +1,13 @@
 // The Handbook: how the August 2027 election works, in plain words. Every statement here is marked
 // verified in docs/research/voter-guide/facts.csv, or comes from IEBC's release of 15 December 2026
-// (its text is in data/sources/raw_stats/). Each section names its sources; what could not be
+// (its text is in data/sources/raw_stats/) or the documents in docs/research/monitor/. Each section names its sources; what could not be
 // confirmed is left out, not hedged.
 import type { SeatKey } from './units';
 
-/** The day the facts were checked against their sources (docs/research/voter-guide/). */
+/** The day the laws were checked against their sources (docs/research/voter-guide/). */
 export const HANDBOOK_CHECKED = '2026-11-26';
+/** The day the dates and the rules for registering were (docs/research/monitor/). */
+export const DATES_CHECKED = '2026-12-25';
 export const ELECTION_DAY = '2027-08-10';
 
 export interface Source {
@@ -20,6 +22,8 @@ const ELECTIONS_ACT = 'https://www.iebc.or.ke/uploads/resources/G16qxyy4rA.pdf';
 const REGULATIONS = 'https://www.iebc.or.ke/uploads/resources/902SFZiDqt.pdf';
 const TIMETABLE = 'https://www.iebc.or.ke/uploads/resources/3MMJlcBEs1.pdf';
 const RELEASE = 'https://www.iebc.or.ke/uploads/resources/5b068272ae82138e.pdf';
+const REGISTRATION =
+    'https://www.iebc.or.ke/uploads/resources/d0a22c5306152167.pdf';
 
 const constitution = (where: string): Source => ({
     title: 'Constitution of Kenya, 2010',
@@ -50,7 +54,7 @@ export const KEY_DATES: readonly KeyDate[] = [
         from: '2027-01-11',
         to: '2027-02-09',
         title: 'Voter registration in every ward',
-        detail: 'IEBC takes registration from its constituency offices to the wards.',
+        detail: 'IEBC’s teams move from ward to ward, every day except public holidays. There is none where a by-election is due or an election petition is being heard.',
     },
     {
         from: '2027-02-15',
@@ -62,12 +66,17 @@ export const KEY_DATES: readonly KeyDate[] = [
         from: '2027-04-26',
         to: '2027-05-25',
         title: 'Check your own details',
-        detail: 'IEBC’s biometric verification: voters confirm their own entry in the register.',
+        detail: 'IEBC’s biometric verification: voters confirm their own entry in the register. Its letter of 24 December 2026 gives 23 April to 22 May.',
     },
     {
         from: '2027-05-08',
         title: 'Party primaries are over',
         detail: 'Parties have chosen their candidates and settled any disputes.',
+    },
+    {
+        from: '2027-05-13',
+        title: 'Voter registration stops',
+        detail: 'Planned by IEBC, not yet in the Gazette. By law nobody can register in the last 60 days before the election.',
     },
     {
         from: '2027-05-29',
@@ -87,6 +96,9 @@ export const KEY_DATES: readonly KeyDate[] = [
         detail: 'Polling stations are open from 6 am to 5 pm.',
     },
 ];
+/** Said under the dates: a ruling that people have heard of, and the day that stands. */
+export const ELECTION_DAY_NOTE =
+    'The High Court in Malindi said on 7 August 2026 that the election was due that month, and suspended its order until after the next general election. IEBC set 10 August 2027 in the Gazette on 20 August.';
 export const KEY_DATE_SOURCES: readonly Source[] = [
     {
         title: 'IEBC press release, 15 December 2026',
@@ -94,9 +106,30 @@ export const KEY_DATE_SOURCES: readonly Source[] = [
         url: RELEASE,
     },
     {
+        title: 'Kenya Gazette, 14 December 2026',
+        where: 'notice 19474, registration',
+        url: REGISTRATION,
+    },
+    {
+        title: 'IEBC letter, 24 December 2026',
+        where: 'page 6, verification',
+        url: 'https://www.iebc.or.ke/uploads/resources/015f5cff7aee058f.pdf',
+    },
+    {
+        title: 'IEBC Election Operation Plan 2025–2027',
+        where: 'item 4.18, the day registration stops',
+        url: 'https://www.iebc.or.ke/uploads/resources/tpFfOlBLRh.pdf',
+    },
+    act('section 5'),
+    {
         title: 'Kenya Gazette, 20 August 2026',
         where: 'notices 13497 to 13503',
         url: TIMETABLE,
+    },
+    {
+        title: 'Citizen Digital, 7 August 2026',
+        where: 'the High Court’s ruling',
+        url: 'https://citizen.digital/article/confusion-after-court-rules-kenyas-general-election-should-be-held-next-tuesday-n387883',
     },
 ];
 
@@ -108,14 +141,7 @@ export function daysBetween(from: string, to: string): number {
     };
     return day(to) - day(from);
 }
-/** Today in Kenya, whatever the device's own time zone. */
-export const todayInKenya = (now = new Date()): string =>
-    new Intl.DateTimeFormat('en-CA', {
-        timeZone: 'Africa/Nairobi',
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-    }).format(now);
+export { todayInKenya } from './today';
 
 export type DateStatus = 'past' | 'now' | 'ahead';
 export function statusOf(date: KeyDate, today: string): DateStatus {
@@ -215,7 +241,11 @@ export const CHAPTERS: readonly Chapter[] = [
             },
             {
                 lead: 'Where',
-                text: 'An IEBC constituency office, a Huduma Centre, or IEBC’s centre at Anniversary Towers in Nairobi. You can register at one centre only.',
+                text: 'An IEBC constituency office, a Huduma Centre, or IEBC’s centre at Anniversary Towers in Nairobi. From 11 January to 9 February 2027 also in the wards, and at universities and colleges. You can register at one centre only.',
+            },
+            {
+                lead: 'Move or correct it',
+                text: 'To vote somewhere else, go to the IEBC constituency office of that place. By law IEBC must be told at least 90 days before the election, which is by 12 May 2027. To correct your details, go to the office where you registered.',
             },
             {
                 lead: 'Check it',
@@ -230,6 +260,12 @@ export const CHAPTERS: readonly Chapter[] = [
                 where: 'notice 14652',
                 url: 'https://www.iebc.or.ke/uploads/resources/LGk6BYlrxe.pdf',
             },
+            {
+                title: 'Kenya Gazette, 14 December 2026',
+                where: 'notice 19474',
+                url: REGISTRATION,
+            },
+            act('section 7'),
             {
                 title: 'IEBC, 365 days to the general election',
                 url: 'https://www.iebc.or.ke/news/?365_Days_to_the_2027_General_Election',

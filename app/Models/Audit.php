@@ -37,6 +37,11 @@ class Audit extends Model
         'alliance' => Alliance::class,
         'alliance_member' => AllianceMember::class,
         'alliance_event' => AllianceEvent::class,
+        'party_official' => PartyOfficial::class,
+        'presidential_ticket' => PresidentialTicket::class,
+        'party_dispute' => PartyDispute::class,
+        'party_dispute_side' => PartyDisputeSide::class,
+        'party_dispute_step' => PartyDisputeStep::class,
     ];
 
     protected $guarded = ['id'];

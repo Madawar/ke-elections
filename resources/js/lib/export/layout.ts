@@ -3,6 +3,7 @@
 // overlaps or runs off the card.
 import { CARD_SIZES, type CardSize } from './sizes';
 import { fitFontSize, textWidth, wrapText } from './text';
+import { NO_HOLDER, type Vacancy, vacancyLine } from '@/lib/vacancy';
 
 export interface Box {
     x: number;
@@ -380,6 +381,7 @@ export function seatBlocks(
             abbrev: string;
             colour: string;
         } | null;
+        vacancy?: Vacancy;
     }[],
 ): SeatBlock[] {
     const { seats, seatFonts: f, nameLines } = layout;
@@ -464,12 +466,23 @@ export function seatBlocks(
                 size: f.party,
                 tone: 'ink',
             });
+        } else if (row.vacancy) {
+            // Two sentences where a name takes one line: smaller, and as many lines as they need.
+            for (const text of wrapText(
+                vacancyLine(row.vacancy),
+                textW,
+                f.party,
+                Infinity,
+            )) {
+                y += f.party * 1.3;
+                lines.push({ x: textX, y, text, size: f.party, tone: 'muted' });
+            }
         } else {
             y += f.name * 1.25;
             lines.push({
                 x: textX,
                 y,
-                text: 'No approved data yet',
+                text: NO_HOLDER,
                 size: Math.round(f.name * 0.85),
                 tone: 'muted',
             });

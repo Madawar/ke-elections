@@ -38,6 +38,7 @@ import SearchBox from '@/components/map/SearchBox.vue';
 import UnitPanel from '@/components/map/UnitPanel.vue';
 import { installPopStateGate } from '@/lib/map/history';
 import Map from '@/pages/Map.vue';
+import { RECORDS } from '../fixtures/parties';
 import { PARTY_SEATS } from '../party/partyFixtures';
 
 installPopStateGate();
@@ -53,9 +54,11 @@ const fakeFetch = (url: string) =>
                 ? units
                 : url.includes('seats.json')
                   ? JSON.stringify(PARTY_SEATS)
-                  : url.includes('towns')
-                    ? '{"features":[]}'
-                    : '{}',
+                  : url.includes('parties.json')
+                    ? JSON.stringify(RECORDS)
+                    : url.includes('towns')
+                      ? '{"features":[]}'
+                      : '{}',
             { status: 200 },
         ),
     );
@@ -200,8 +203,8 @@ describe('opening a profile', () => {
         expect(router.push).not.toHaveBeenCalled();
     });
 
-    it('a deep link to a party the data does not have shows the map as usual', async () => {
-        const w = await mountPage('/party/zzz', null, { abbrev: 'ZZZ', name: 'Zzz' });
+    it('a deep link to a party that neither the data nor the server names shows the map as usual', async () => {
+        const w = await mountPage('/party/zzz', null, null);
         expect(profile(w).exists()).toBe(false);
         expect(title(w)).toBe('Kenya');
     });

@@ -12,7 +12,8 @@ use App\Models\Party;
 use App\Models\PastWinner;
 use App\Models\PresidentialTurnout;
 use App\Models\PresidentialVotes;
-use DateTimeInterface;
+use App\Support\PartyDirectory;
+use App\Support\RoughDate;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Collection;
 use stdClass;
@@ -27,9 +28,11 @@ use stdClass;
 class ElectionsController
 {
     /** The general election whose winners are in office_holders. */
-    private const LATEST = '2022-08-09';
+    public const LATEST = '2022-08-09';
 
     private const SEATS = [Seat::Governor, Seat::Senator, Seat::WomanRep, Seat::Mp, Seat::Mca];
+
+    public function __construct(private PartyDirectory $directory) {}
 
     public function __invoke(): JsonResponse
     {
@@ -108,10 +111,12 @@ class ElectionsController
             ])
             ->groupBy('date');
 
+        $then = $this->directory->namesAt(self::LATEST);
         $latest = OfficeHolder::query()->with('party')->whereIn('seat', $seats)->where('basis', 'elected')->orderBy('unit_code')->get()
             ->map(fn (OfficeHolder $h) => [
                 'date' => self::LATEST, 'seat' => $h->seat, 'code' => $h->unit_code, 'name' => $h->holder_name,
-                'party' => $h->party->abbrev ?? Party::INDEPENDENT, 'party_name' => $h->party->name ?? 'Independent',
+                'party' => $then[$h->party_id][0] ?? $h->party->abbrev ?? Party::INDEPENDENT,
+                'party_name' => $then[$h->party_id][1] ?? $h->party->name ?? 'Independent',
                 'url' => $h->source_url,
             ]);
         if ($latest->isNotEmpty()) {
@@ -166,8 +171,8 @@ class ElectionsController
             'short_name' => $a->short_name,
             'short_name_now' => $a->short_name_now,
             'kind' => $a->kind,
-            'formed' => $this->rough($a->formed_on, $a->formed_precision),
-            'ended' => $this->rough($a->ended_on, $a->ended_precision),
+            'formed' => RoughDate::text($a->formed_on, $a->formed_precision),
+            'ended' => RoughDate::text($a->ended_on, $a->ended_precision),
             'election_year' => $a->election_year,
             'candidate' => $a->presidential_candidate,
             'notes' => $a->notes,
@@ -176,8 +181,8 @@ class ElectionsController
             'members' => collect($members->get($a->slug) ?? [])->map(fn (AllianceMember $m) => [
                 'party' => $m->party_abbrev,
                 'party_name' => $m->party_name,
-                'joined' => $this->rough($m->joined_on, $m->joined_precision),
-                'left' => $this->rough($m->left_on, $m->left_precision),
+                'joined' => RoughDate::text($m->joined_on, $m->joined_precision),
+                'left' => RoughDate::text($m->left_on, $m->left_precision),
                 'how_left' => $m->how_left,
                 'notes' => $m->notes,
                 'source_url' => $m->source_url,
@@ -189,7 +194,7 @@ class ElectionsController
     private function events(): array
     {
         return AllianceEvent::query()->orderByDesc('happened_on')->orderBy('title')->get()->map(fn (AllianceEvent $e) => [
-            'date' => $this->rough($e->happened_on, $e->precision),
+            'date' => RoughDate::text($e->happened_on, $e->precision),
             'kind' => $e->kind,
             'title' => $e->title,
             'detail' => $e->detail,
@@ -197,15 +202,5 @@ class ElectionsController
             'source_url' => $e->source_url,
             'second_source_url' => $e->second_source_url,
         ])->all();
-    }
-
-    /** As much of a date as is known: "2017", "2017-01" or "2017-01-11". */
-    private function rough(?DateTimeInterface $date, ?string $precision): ?string
-    {
-        return $date?->format(match ($precision) {
-            'year' => 'Y',
-            'month' => 'Y-m',
-            default => 'Y-m-d',
-        });
     }
 }

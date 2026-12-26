@@ -12,6 +12,7 @@ import {
     nextTick,
     onBeforeUnmount,
     onMounted,
+    provide,
     ref,
     shallowRef,
     watch,
@@ -48,6 +49,7 @@ import {
     announceSelection,
 } from '@/lib/map/announce';
 import { CHIPS_BESIDE_SEARCH, mapPadding } from '@/lib/map/camera';
+import { circlesFor, radiusAt, sizeKeys } from '@/lib/map/circles';
 import {
     COUNTY_SEATS,
     COUNTY_SEAT_KEYS,
@@ -55,11 +57,13 @@ import {
     type Colouring,
     type SeatKey,
     NO_COLOURING,
+    SEAT_LEVEL,
     isSeatMode as isSeatColouring,
 } from '@/lib/map/colouring';
 import {
     CONSTITUENCY_MIN_ZOOM,
     FADE,
+    KENYA_BOUNDS,
     type MapLevel,
     zoomOutTarget,
 } from '@/lib/map/levels';
@@ -70,7 +74,7 @@ import {
     rememberLevel,
     validSeatModes,
 } from '@/lib/map/seatMode';
-import type { FocusSelection } from '@/lib/map/focus';
+import { type FocusSelection, inside } from '@/lib/map/focus';
 import {
     type FocusHistory,
     type FocusHistoryPort,
@@ -87,7 +91,7 @@ import {
 } from '@/lib/leaders';
 import { findContaining } from '@/lib/map/locate';
 import { type MapOverlay, OVERLAYS } from '@/lib/map/overlays';
-import { fileUrl } from '@/lib/map/style';
+import { MAP_LEVELS, fileUrl } from '@/lib/map/style';
 import { type PersonResult, SEAT_TITLE } from '@/lib/search';
 import { SEAT_COLOURS, THEMES } from '@/lib/map/theme';
 import { formatAsOf } from '@/lib/export/format';
@@ -100,7 +104,18 @@ import { partyCardView } from '@/lib/export/partyCard';
 import { type ShareCard, shareCards } from '@/lib/export/shareView';
 import { topCountiesCardView } from '@/lib/export/topCountiesCard';
 import { parseViewQuery, snapshotView } from '@/lib/export/viewState';
-import { type PartyScope, findParty, scopeFor } from '@/lib/party';
+import {
+    OPEN_PARTY,
+    type PartyScope,
+    findParty,
+    scopeFor,
+} from '@/lib/party';
+import {
+    type PartyRecords,
+    loadPartyRecords,
+    otherParty,
+} from '@/lib/partyRecord';
+import { type NominationsData, loadNominations } from '@/lib/nominations';
 import { parsePartyPath } from '@/lib/map/urls';
 import {
     type SeatsData,
@@ -136,14 +151,17 @@ import {
     type StatKey,
     type StatsData,
     EMPTY_STATS,
+    buildCircleLegend,
     buildStatLegend,
     STAT_KEYS,
     STAT_LABEL,
+    STAT_RAMPS,
     formatMeasure,
     isStatKey,
     loadStats,
     statAvailable,
     statColouring,
+    statLevel,
     statValues,
 } from '@/lib/stats';
 
@@ -238,7 +256,11 @@ onMounted(async () => {
         // `?view=numbers` (a link, a reload, or an installed app's shortcut) opens that section.
         tab.value = tabPageFrom(location.pathname + location.search) ?? tab.value;
         // ... and opens that party's profile (one the data does not have shows the map).
-        if (props.party) showParty(props.party.abbrev, linked);
+        if (props.party && !showParty(props.party.abbrev, linked)) {
+            await loadRecords();
+            if (disposed) return;
+            showParty(props.party.abbrev, linked);
+        }
         loadStats()
             .then((s) => {
                 if (!disposed) stats.value = s;
@@ -345,7 +367,96 @@ function modeFor(unit: Unit | null): ColourKey {
         : mode;
 }
 
-const colouring = computed<Colouring>(() => {
+// ---- circles sized by people ---------------------------------------------------------------
+// A number of people is drawn as a circle on each place, not as a shade over its land: Nairobi
+// City has the most voters and almost no land. The same circles can carry a seat's colours.
+/** "Size by registered voters", in the legend of a seat colouring. */
+const sized = ref(false);
+/** Which units the voters' circles stand for across Kenya (inside a place: the units in it). */
+const circleLevel = ref<MapLevel>('county');
+watch(colourKey, (k, before) => {
+    // From the voters to a seat, the circles stay and take the seat's colours.
+    if (before === 'voters' && isSeatKey(k)) sized.value = true;
+    else if (!isSeatKey(k)) sized.value = false;
+});
+const isSeatKey = (k: ColourKey): k is SeatKey => k in SEAT_LEVEL;
+const DEPTH = { county: 1, constituency: 2, ward: 3 } as const;
+/** What the circles would stand for and count with this colouring, or null when they mean nothing. */
+const circleSpec = computed(() => {
+    const k = colourKey.value;
+    const focus = focusOf(selection.value);
+    const level: MapLevel | null = isSeatKey(k)
+        ? SEAT_LEVEL[k]
+        : k === 'population'
+          ? 'county'
+          : k !== 'voters'
+            ? null
+            : focus
+              ? statLevel('voters', focus.level)
+              : circleLevel.value;
+    // One circle on its own compares with nothing: inside a place, its parts are needed.
+    if (!level || !index.value || (focus && DEPTH[level] <= DEPTH[focus.level]))
+        return null;
+    const stat: StatKey = k === 'population' ? 'population' : 'voters';
+    const every = statValues(stats.value, stat, level);
+    if (every.size === 0) return null;
+    if (!focus) return { stat, level, values: every, bounds: KENYA_BOUNDS };
+    const within = inside(focus, index.value);
+    const codes = level === 'ward' ? within.wards : within.constituencies;
+    const bounds = boundsOf(focus.level, focus.code);
+    const values = new Map(
+        codes.flatMap((c) => {
+            const n = every.get(c);
+            return n === undefined ? [] : [[c, n] as const];
+        }),
+    );
+    return bounds && values.size > 1 ? { stat, level, values, bounds } : null;
+});
+const circles = computed(() => {
+    const spec = circleSpec.value;
+    const k = colourKey.value;
+    if (!spec || (isSeatKey(k) && !sized.value)) return null;
+    return circlesFor(
+        spec.values,
+        spec.level,
+        spec.bounds,
+        isSeatKey(k) ? null : STAT_RAMPS[theme.value][3],
+    );
+});
+const circleKey = computed(() => {
+    const spec = circleSpec.value;
+    const c = circles.value;
+    if (!spec || !c) return null;
+    return {
+        sizes: sizeKeys(spec.values, c).map((s) => ({
+            name: index.value?.get(c.level, s.code)?.n ?? '',
+            value: formatMeasure(spec.stat, s.value),
+            radius: s.radius,
+        })),
+        scale: radiusAt(1, c.zoom, mapRef.value?.zoom ?? c.zoom),
+        what: spec.stat === 'population' ? 'people' : 'registered voters',
+        levels:
+            colourKey.value === 'voters' && !focusOf(selection.value)
+                ? MAP_LEVELS
+                : [],
+        level: c.level,
+    };
+});
+
+/** The closed legend's words. With circles, the number on each has to be explained too. */
+const legendChip = computed(() => {
+    const k = colourKey.value;
+    if (!legend.value || !circles.value || !isSeatKey(k))
+        return legend.value?.chipLabel;
+    return `${legend.value.filtered ? legend.value.chipLabel : `${SEAT_LABEL[k]}'s party`}, sized by voters`;
+});
+
+const colouring = computed<Colouring>(() => ({
+    ...areaColouring.value,
+    ...(circles.value ? { circles: circles.value } : {}),
+}));
+/** The colouring as filled areas, which image exports still use. */
+const areaColouring = computed<Colouring>(() => {
     const k = colourKey.value;
     if (k === 'none') return NO_COLOURING;
     if (k === 'province')
@@ -418,6 +529,7 @@ watch(mpOutlines, (on) => {
 const outlinesOn = computed(
     () =>
         colourKey.value === 'mca' &&
+        !sized.value &&
         mpOutlines.value &&
         focusOf(selection.value)?.level !== 'ward',
 );
@@ -475,6 +587,13 @@ const legend = computed(() => {
         if (!statAvailable(stats.value, k)) return null;
         const focus = focusOf(selection.value);
         const unit = focus && index.value?.get(focus.level, focus.code);
+        if (circles.value)
+            return buildCircleLegend(
+                stats.value,
+                k,
+                circles.value.level,
+                unit ? unit.n : null,
+            );
         return buildStatLegend(
             stats.value,
             statColouring(stats.value, k, focus?.level ?? null, {
@@ -531,16 +650,22 @@ watch(colourKey, (k) => {
  * data is in, then leaves the address bar on the plain unit path.
  */
 function applySharedView(data: SeatsData) {
-    const { seat, parties } = parseViewQuery(location.search, data);
+    const { seat, parties, sized: bySize } = parseViewQuery(
+        location.search,
+        data,
+    );
     if (seat) {
         chooseMode(seat, { save: false });
         onlyParties.value = parties;
+        // After the watcher that puts a new colouring back to filled areas.
+        if (bySize) void nextTick(() => (sized.value = true));
     }
-    // Take only our own two parameters off the address; anything else (utm_…) stays.
+    // Take only our own parameters off the address; anything else (utm_…) stays.
     const query = new URLSearchParams(location.search);
     if (query.has('seat') || query.has('parties')) {
         query.delete('seat');
         query.delete('parties');
+        query.delete('size');
         const rest = query.toString();
         history.replaceState(
             history.state,
@@ -742,6 +867,7 @@ function onTab(next: View) {
     }
     outsideHint.value?.dismiss();
     onboarding.value?.dismissTip();
+    if (next !== 'alliances') followParty.value = null;
     tab.value = next;
     const focus = focusOf(selection.value);
     if (next === 'map') focusHistory?.closePage(focus);
@@ -751,16 +877,65 @@ function onTab(next: View) {
 const pickInNumbers = (unit: Unit | null) =>
     selectUnit(unit, { stay: true });
 /** "Show on the map" in Places or Numbers: colour the map by that figure, where the person is. */
-function showStatOnMap(stat: StatKey) {
+function showStatOnMap(stat: StatKey, level?: MapLevel) {
     onTab('map');
     chooseMode(stat);
+    circleLevel.value = level ?? 'county';
     view.value = 'unit';
     if (snap.value === 'full') snap.value = 'half';
 }
 
 // ---- party profile ------------------------------------------------------------------------
+// What is on record about the parties, fetched when a party or the Elections section is first opened.
+const partyRecords = shallowRef<PartyRecords | null>(null);
+const partyNominations = shallowRef<NominationsData | null>(null);
+const recordsFailed = ref(false);
+async function loadRecords() {
+    recordsFailed.value = false;
+    await Promise.all([
+        partyRecords.value ??
+            loadPartyRecords().then(
+                (d) => (partyRecords.value = d),
+                (e) => {
+                    recordsFailed.value = true;
+                    console.error(e);
+                },
+            ),
+        partyNominations.value ??
+            loadNominations().then(
+                (d) => (partyNominations.value = d),
+                console.error,
+            ),
+    ]);
+}
+watch(
+    [partyAbbrev, electionsPage],
+    ([party, page]) => {
+        if (party || page) void loadRecords();
+    },
+    { immediate: true },
+);
+/** One of the app's parties, or one that is only in past results (the server's page names it too). */
+function knownParty(
+    abbrev: string,
+): { abbrev: string; name: string } | undefined {
+    const fromServer = props.party?.name ? props.party : undefined;
+    return (
+        findParty(seats.value, abbrev) ??
+        otherParty(partyRecords.value, abbrev) ??
+        (fromServer?.abbrev.toLowerCase() === abbrev.toLowerCase()
+            ? fromServer
+            : undefined)
+    );
+}
+/** "Its alliances" on a party's page: the Alliances page opens with that party picked out. */
+const followParty = ref<string | null>(null);
+function openAlliances(abbrev: string) {
+    followParty.value = abbrev;
+    onTab('alliances');
+}
 const partyTitle = (abbrev: string, scope: PartyScope) => {
-    const party = findParty(seats.value, abbrev);
+    const party = knownParty(abbrev);
     const where = scope && index.value?.get(scope.level, scope.code)?.n;
     return party
         ? `${party.name} (${party.abbrev})${where ? ` in ${where}` : ''} — Kenya Electoral Map`
@@ -771,7 +946,7 @@ const partyTitle = (abbrev: string, scope: PartyScope) => {
  * constituency of the data (anything else is all of Kenya). False for an unknown party.
  */
 function showParty(abbrev: string, scope: PartyScope = null): boolean {
-    const party = findParty(seats.value, abbrev);
+    const party = knownParty(abbrev);
     if (!party) return false;
     const known = scope && index.value?.get(scope.level, scope.code);
     view.value = 'unit';
@@ -780,7 +955,9 @@ function showParty(abbrev: string, scope: PartyScope = null): boolean {
     partyScope.value = known ? scope : null;
     document.title =
         partyTitle(party.abbrev, partyScope.value) ?? document.title;
-    announce.value = `${party.name}: seats held now${known ? ` in ${known.n}` : ''}.`;
+    announce.value = findParty(seats.value, party.abbrev)
+        ? `${party.name}: seats held now${known ? ` in ${known.n}` : ''}.`
+        : `${party.name}: past elections.`;
     if (!isDesktop.value && snap.value === 'peek') snap.value = 'half';
     return true;
 }
@@ -792,9 +969,13 @@ function showParty(abbrev: string, scope: PartyScope = null): boolean {
 function openParty(abbrev: string) {
     const focus = focusOf(selection.value);
     const scope = index.value ? scopeFor(index.value, focus) : null;
+    const from = openPage.value;
     if (!showParty(abbrev, scope) || !partyAbbrev.value) return;
+    // From a page (Elections, Numbers) there was no map to keep in view: a page to read, as before.
+    if (from && !isDesktop.value) snap.value = 'full';
     focusHistory?.openParty(partyAbbrev.value, focus, partyScope.value);
 }
+provide(OPEN_PARTY, openParty);
 /** The profile's scope switch: the same entry, a different place. */
 function setPartyScope(scope: PartyScope) {
     const abbrev = partyAbbrev.value;
@@ -807,6 +988,9 @@ function setPartyScope(scope: PartyScope) {
 function closeParty() {
     if (!partyAbbrev.value) return;
     partyAbbrev.value = null;
+    // Opened from a page (Elections), it closes back to that page.
+    tab.value = focusHistory?.pageBefore ?? 'map';
+    if (snap.value === 'full') snap.value = 'half';
     document.title = selection.value
         ? `${selection.value.n} ${selection.value.l.charAt(0).toUpperCase()}${selection.value.l.slice(1)} — Kenya Electoral Map`
         : 'Kenya Electoral Map';
@@ -1005,7 +1189,7 @@ function serverUnitOf(focus: FocusSelection | null): ServerUnit {
     };
 }
 function serverPartyOf(slug: string | undefined): ServerParty {
-    const party = slug ? findParty(loadedSeats.value, slug) : undefined;
+    const party = slug ? knownParty(slug) : undefined;
     return party ? { abbrev: party.abbrev, name: party.name } : null;
 }
 const visit = (
@@ -1054,6 +1238,8 @@ function restoreFocus(
     selectUnit(unit, { history: 'none', fit, recentre: fit, stay: true });
     // An entry for a party's profile shows it over the focus it was opened over.
     if (party) showParty(party, scope);
+    // A step back shows where it went: a sheet left at full height would hide the map.
+    else if (snap.value === 'full') snap.value = 'half';
 }
 function zoomOut() {
     if (!index.value) return;
@@ -1243,7 +1429,7 @@ function onHover(p: Picked | null, point: { x: number; y: number }) {
 
 const partyName = computed(() =>
     partyAbbrev.value
-        ? (findParty(seats.value, partyAbbrev.value)?.name ?? partyAbbrev.value)
+        ? (knownParty(partyAbbrev.value)?.name ?? partyAbbrev.value)
         : null,
 );
 const title = computed(
@@ -1251,7 +1437,7 @@ const title = computed(
 );
 const subtitle = computed(() => {
     if (openPage.value || view.value === 'layers') return null;
-    if (partyName.value) return 'Political party';
+    if (partyName.value) return `Political party, ${partyAbbrev.value}`;
     const u = panelUnit.value;
     if (!u) return '47 counties, 290 constituencies, 1,450 wards';
     return `${LEVEL_NAME[u.l].replace(/^./, (c) => c.toUpperCase())}${partOf.value.length ? ' in' : ''}`;
@@ -1352,6 +1538,13 @@ function shareView() {
             theme: theme.value,
             mpOutlines: mpOutlines.value,
             onlyMp: onlyMpParties.value,
+            sized:
+                circles.value && stats.value.voters
+                    ? {
+                          circles: circles.value,
+                          asOf: stats.value.voters.as_of,
+                      }
+                    : null,
         }),
         leadersOf(focus),
         !focus &&
@@ -1432,7 +1625,7 @@ const showView = (v: typeof view.value) => {
         <!-- Search: top on phones, above the map to the right of the panel on desktop -->
         <div
             v-show="isDesktop || !openPage"
-            class="absolute top-3 right-3 left-3 z-20 flex gap-2 md:left-[400px] md:max-w-md"
+            class="absolute top-3 right-3 left-3 z-30 flex gap-2 md:left-[400px] md:max-w-md"
         >
             <SearchBox
                 :index="index"
@@ -1540,7 +1733,7 @@ const showView = (v: typeof view.value) => {
                 v-model:open="legendOpen"
                 :title="legend.title"
                 :max-height="legendMaxHeight"
-                :chip-label="legend.chipLabel"
+                :chip-label="legendChip"
                 :rows="legend.rows"
                 :note="legend.note"
                 :note-parts="legend.noteParts"
@@ -1556,6 +1749,12 @@ const showView = (v: typeof view.value) => {
                     }
                 "
                 fill-title="MCAs (fill)"
+                :circles="circleKey"
+                :sized="
+                    isSeatKey(colourKey) && circleSpec ? sized : null
+                "
+                @size="(on) => (sized = on)"
+                @circle-level="(l) => (circleLevel = l)"
                 :shareable="canShareView"
                 :share-emphasis="
                     canShareView &&
@@ -1592,8 +1791,12 @@ const showView = (v: typeof view.value) => {
                 <div class="flex items-start gap-2">
                     <div class="min-w-0 flex-1">
                         <h1
-                            class="truncate leading-tight font-semibold text-ink"
-                            :class="openPage ? 'text-[24px]' : 'text-[20px]'"
+                            class="leading-tight font-semibold text-ink"
+                            :class="[
+                                openPage ? 'text-[24px]' : 'text-[20px]',
+                                // A party's name is what its page is about: never cut.
+                                partyName ? '' : 'truncate',
+                            ]"
                             style="font-variation-settings: 'wdth' 100"
                         >
                             {{ title }}
@@ -1685,6 +1888,8 @@ const showView = (v: typeof view.value) => {
                     :theme="theme"
                     :unit="selection"
                     :outlines-url="fileUrl(manifest, 'county-outlines.json')"
+                    :records="partyRecords"
+                    :follow="followParty"
                     @page="onTab"
                     @go="pickInNumbers"
                     @places="onTab('places')"
@@ -1725,7 +1930,11 @@ const showView = (v: typeof view.value) => {
                     :index="index"
                     :scope="partyScope"
                     :focus="focusOf(selection)"
+                    :records="partyRecords"
+                    :nominations="partyNominations"
+                    :records-failed="recordsFailed"
                     @scope="setPartyScope"
+                    @alliances="openAlliances"
                     @show="showPartyOnMap"
                     @share="shareParty"
                 />
@@ -1772,7 +1981,7 @@ const showView = (v: typeof view.value) => {
             :manifest="manifest"
             :province-of-county="provinceOfCounty"
             :theme="THEMES[theme]"
-            :colouring="colouring"
+            :colouring="areaColouring"
             :show-surroundings="showSurroundings"
             @update:open="(v) => !v && (exportUnit = null)"
         />

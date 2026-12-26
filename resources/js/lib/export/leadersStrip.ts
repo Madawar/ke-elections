@@ -3,6 +3,7 @@
 // and the party's chip with its abbreviation. Like the other card layouts it places every box and
 // line, so the card only draws them and tests can check that nothing overlaps.
 import { type LeaderRow, type LeaderSeat, leaderColour } from '@/lib/leaders';
+import { NO_HOLDER, vacancyShort } from '@/lib/vacancy';
 import type { Box, TextItem } from './layout';
 import { textWidth, wrapText } from './text';
 
@@ -53,7 +54,6 @@ export interface LeadersStripInput {
     note?: string | null;
 }
 
-const EMPTY = 'No approved data yet';
 /** The smallest the names shrink to before the strip gives up on two columns. */
 const NAME_FLOOR = 0.72;
 
@@ -119,7 +119,8 @@ export function leadersStrip({
                   ? gap * 0.7 + textWidth(sinceOf(r), small)
                   : 0)
             : 0;
-    const nameOf = (r: LeaderRow) => r.holder?.name ?? EMPTY;
+    const nameOf = (r: LeaderRow) =>
+        r.holder?.name ?? (r.vacancy ? vacancyShort(r.vacancy) : NO_HOLDER);
     const colGap = Math.round(font * 1.4);
     const widthOf = (cols: number) =>
         cols === 2 ? Math.floor((w - colGap) / 2) : w;

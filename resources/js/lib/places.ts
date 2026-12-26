@@ -5,6 +5,7 @@ import { normalise } from './search';
 import type { Holder, SeatsData } from './seats';
 import { type MeasureKey, type StatsData, statValues } from './stats';
 import type { SeatKey, Unit, UnitIndex } from './units';
+import { type Vacancy, vacancyOf } from './vacancy';
 
 /** Where the list is narrowed to: all of Kenya (null), a county, or one of its constituencies. */
 export type Within = { level: 'county' | 'constituency'; code: number } | null;
@@ -28,6 +29,8 @@ export interface PlaceRow {
     value: number | null;
     /** Who holds the level's one seat now, if anybody. */
     holder: Holder | null;
+    /** Set when nobody does because the last term ended. */
+    vacancy?: Vacancy;
 }
 
 /** The seat that stands for each level: the one every place at that level has exactly one of. */
@@ -99,6 +102,9 @@ export function listPlaces(
                 .join(', '),
             value: values.get(unit.c) ?? null,
             holder: holders.get(unit.c) ?? null,
+            vacancy: holders.has(unit.c)
+                ? undefined
+                : vacancyOf(seats, LEVEL_SEAT[level], unit.c),
         }));
 
     const way = reversed ? -1 : 1;
@@ -113,6 +119,25 @@ export function listPlaces(
         return way * (b.value - a.value) || byName(a.unit, b.unit);
     });
     return { rows, of: units.length };
+}
+
+/**
+ * How many places of each level a name matches in all of Kenya, for when a list is empty: someone
+ * who types the name of their constituency need not know that it is one.
+ */
+export function matchesElsewhere(
+    index: UnitIndex,
+    query: string,
+): { level: MapLevel; count: number }[] {
+    const q = normalise(query);
+    // A number is an IEBC code, which is only unique within its level.
+    if (!q || /^\d+$/.test(q)) return [];
+    return (['county', 'constituency', 'ward'] as const)
+        .map((l) => ({
+            level: l,
+            count: index.all().filter((u) => u.l === l && matches(u, q)).length,
+        }))
+        .filter((m) => m.count > 0);
 }
 
 export interface PartyOption {

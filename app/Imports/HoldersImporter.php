@@ -34,6 +34,12 @@ class HoldersImporter extends Importer
             'party_name_in_source', 'basis', 'started_on', 'ended_on', 'confidence', 'source_url', 'notes'];
     }
 
+    /** Only for a term that ended with nobody after it: when the by-election is, and the notice. */
+    public function optionalHeaders(): array
+    {
+        return ['by_election_on', 'vacancy_source_url'];
+    }
+
     protected function prepare(CsvFile $csv, ImportReport $report): array
     {
         $prepared = [];
@@ -82,6 +88,7 @@ class HoldersImporter extends Importer
             }
 
             $sourceUrl = $this->checkUrl($line, $row['source_url'], $report);
+            [$byElectionOn, $vacancyUrl] = $this->checkVacancy($line, $row, $seat, $endedOn, $report);
 
             if ($seat !== null && $unit !== null && $name !== '' && $startedOn !== null) {
                 $key = self::key($seat->value, $unit[0], $unit[1], $name, $startedOn);
@@ -109,8 +116,10 @@ class HoldersImporter extends Importer
                     'basis' => $basis,
                     'started_on' => $startedOn,
                     'ended_on' => $endedOn,
+                    'by_election_on' => $byElectionOn,
                     'confidence' => $confidence,
                     'source_url' => $sourceUrl,
+                    'vacancy_source_url' => $vacancyUrl,
                     'notes' => $this->nullable($row['notes']),
                 ],
             ];
@@ -120,6 +129,37 @@ class HoldersImporter extends Importer
         $this->checkNominatedCaps($prepared, $report);
 
         return $prepared;
+    }
+
+    /**
+     * The two optional columns: a by-election needs a seat that is voted for, a term that has ended,
+     * a later date, and the notice that sets it.
+     *
+     * @param  array<string,string>  $row
+     * @return array{0:string|null,1:string|null}
+     */
+    private function checkVacancy(int $line, array $row, ?Seat $seat, ?string $endedOn, ImportReport $report): array
+    {
+        $date = $row['by_election_on'] ?? '';
+        $url = $row['vacancy_source_url'] ?? '';
+
+        foreach (['by_election_on' => $date, 'vacancy_source_url' => $url] as $field => $value) {
+            if ($value === '') {
+                continue;
+            }
+            if ($row['ended_on'] === '') {
+                $report->error($line, "{$field}: set ended_on first; the seat is not vacant while somebody holds it");
+            } elseif ($seat?->isNominated()) {
+                $report->error($line, "{$field}: seat {$seat->value} is filled from the party list, not by an election");
+            }
+        }
+
+        $byElectionOn = $this->checkDate($line, $date, $report, 'by_election_on', false);
+        if ($byElectionOn !== null && $endedOn !== null && $byElectionOn <= $endedOn) {
+            $report->error($line, "by_election_on: {$byElectionOn} is not after ended_on {$endedOn}");
+        }
+
+        return [$byElectionOn, $url === '' && $date === '' ? null : $this->checkUrl($line, $url, $report, 'vacancy_source_url')];
     }
 
     /**
@@ -163,7 +203,8 @@ class HoldersImporter extends Importer
 
     /**
      * At most one current (ended_on empty) holder per elected seat + unit, counting the
-     * records already in the database that this file does not touch.
+     * records already in the database that this file does not touch. A seat left with none is
+     * vacant, which the app says: a warning when the file gives no notice of it.
      *
      * @param  list<array<string,mixed>>  $prepared
      */
@@ -171,13 +212,14 @@ class HoldersImporter extends Importer
     {
         $nominated = array_map(fn (Seat $s) => $s->value, array_filter(Seat::cases(), fn (Seat $s) => $s->isNominated()));
 
-        /** @var array<string, array<string, array{line:int|null, name:string, started_on:string, current:bool}>> $groups */
+        /** @var array<string, array<string, array{line:int|null, name:string, started_on:string, current:bool, notice:string|null}>> $groups */
         $groups = [];
 
         OfficeHolder::query()->whereNotIn('seat', $nominated)->each(function (OfficeHolder $h) use (&$groups) {
             $started = $h->started_on->format('Y-m-d');
             $groups["{$h->seat}|{$h->unit_level}|{$h->unit_code}"][self::key($h->seat, $h->unit_level, $h->unit_code, $h->holder_name, $started)] = [
-                'line' => null, 'name' => $h->holder_name, 'started_on' => $started, 'current' => $h->ended_on === null,
+                'line' => null, 'name' => $h->holder_name, 'started_on' => $started,
+                'current' => $h->ended_on === null, 'notice' => $h->vacancy_source_url,
             ];
         });
 
@@ -190,16 +232,26 @@ class HoldersImporter extends Importer
                 'name' => $p['attributes']['holder_name'],
                 'started_on' => $p['attributes']['started_on'],
                 'current' => $p['attributes']['ended_on'] === null,
+                'notice' => $p['attributes']['vacancy_source_url'],
             ];
         }
 
         foreach ($groups as $group => $holders) {
             $current = array_filter($holders, fn ($h) => $h['current']);
+            [$seat, $level, $code] = explode('|', $group);
+
+            if ($current === []) {
+                $last = array_reduce($holders, fn ($a, $h) => $a === null || $h['started_on'] > $a['started_on'] ? $h : $a);
+                if ($last['line'] !== null && $last['notice'] === null) {
+                    $report->warning($last['line'], "vacancy_source_url: {$seat} {$level} {$code} is left vacant, and no notice of the vacancy is given");
+                }
+
+                continue;
+            }
             if (count($current) < 2) {
                 continue;
             }
 
-            [$seat, $level, $code] = explode('|', $group);
             $list = implode('; ', array_map(
                 fn ($h) => "{$h['name']} (".($h['line'] ? "line {$h['line']}" : 'already imported').", started {$h['started_on']})",
                 $current,
