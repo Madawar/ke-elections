@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\LinkPicture;
 use App\Support\PartyDirectory;
 use App\Support\UnitDirectory;
 use Illuminate\Http\RedirectResponse;
@@ -18,7 +19,7 @@ class PartyController extends Controller
 {
     private const SITE = 'Kenya Electoral Map';
 
-    public function __construct(private PartyDirectory $parties, private UnitDirectory $units) {}
+    public function __construct(private PartyDirectory $parties, private UnitDirectory $units, private LinkPicture $pictures) {}
 
     public function show(Request $request, string $abbrev): Response|RedirectResponse
     {
@@ -45,6 +46,9 @@ class PartyController extends Controller
             // Always the lower-case address, whatever case the visitor typed.
             'url' => rtrim((string) config('app.url'), '/').'/party/'.strtolower($party['abbrev'])
                 .($scope ? sprintf('?in=%s-%d', $scope['level'], $scope['code']) : ''),
+            // The party's seats across Kenya, whatever place the link is for: the picture says so.
+            'image' => $this->pictures->urlForParty($party['abbrev']),
+            'image_alt' => sprintf('The elected seats %s holds now.', $name),
         ]);
     }
 
