@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+### Timeline, from one election to the next
+- **A fourth page in Elections:** everything on record since the 2022 general election, in the order it
+  happened: what courts, the parties' tribunal and the Registrar decided; seats that fell vacant and the
+  by-elections that filled them; parties and alliances formed, renamed, joined and left; who has said they
+  will stand; and IEBC's dates up to 10 August 2027. Each entry names its source and leads to the place,
+  the party or the page that has more.
+- **The five years as a chart:** a row for each kind and a bar for each month, with today marked. Press a
+  month or a year to go to it. Kinds are told apart by a shape, never by a party's or a seat's colour.
+- **Coming up, and not decided yet:** the list opens with what is still to come, soonest first and with the
+  days left, then the disputes that a court or the tribunal has not decided.
+- **Why a seat fell vacant:** the holder died, joined the Cabinet, won another seat, resigned, was removed,
+  or a court cancelled the election. It is recorded for 16 seats, each with the report that says so
+  (`end_reason` in the holders files, `docs/data-import.md`).
+- **What it does not have:** it shows only what the records hold. Election petitions other than the 2022
+  presidential one and Magarini's are not researched yet.
+- Going to a dispute from a party's page could push the whole screen up on a phone, leaving a gap under the
+  tabs. Only the list moves now.
+
 ### Sharing, one screen for every picture
 - **Picture first:** "Share a picture" opens one screen everywhere, with the picture large and a row of the
   others for the same place. A swipe goes to the next. Each shape says where it belongs: chats, feeds,

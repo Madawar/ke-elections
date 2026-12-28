@@ -76,6 +76,14 @@ Local execution ledgers are gitignored and deleted when a feature finishes.
 - **Leaders or voters, the full table and filters made for phones** (v0.8.0): the number views moved out
   of the map settings, the legend opens a sortable table, and every legend and note is in plain words.
   - **Kept copies:** IEBC's documents are in `data/sources/iebc/`; add each new one that is cited.
+- **Timeline** (built after v0.8.0, not released yet): the fourth page of Elections, `?view=timeline`.
+  It holds no data of its own: `lib/timeline.ts` makes one dated list from the dispute steps, the holders
+  (ended terms, by-elections, successions, vacancies), the alliance events, the nominations and the
+  Handbook's key dates. A new kind of record is one more function there.
+  - **Why a seat fell vacant** is `end_reason` in the holders files, with the report in
+    `vacancy_source_url`. Fill both in when a term is ended.
+  - **Left:** election petitions for the other seats, 2022 to now, are not researched. Kenya Law refuses
+    automated reading, so it needs a person or the gazetted outcomes. Also a share card of the chart.
 
 ## Queue, in order (owner priorities as of 2026-11-27)
 1. **All eight share formats.** The owner said, 2026-11-27: "I loved all."
