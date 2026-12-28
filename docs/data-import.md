@@ -86,7 +86,7 @@ abbrev,name,status,coalition_2022,renamed_from,renamed_on,orpp_colours_text,sour
 ### holders (office holders, such as the 2022 results)
 
 ```
-seat,unit_level,unit_code,unit_name_in_source,holder_name,party_abbrev,party_name_in_source,basis,started_on,ended_on,confidence,source_url,notes[,by_election_on,vacancy_source_url]
+seat,unit_level,unit_code,unit_name_in_source,holder_name,party_abbrev,party_name_in_source,basis,started_on,ended_on,confidence,source_url,notes[,by_election_on,vacancy_source_url,end_reason]
 ```
 
 | seat | unit_level | unit_code |
@@ -108,6 +108,11 @@ seat,unit_level,unit_code,unit_name_in_source,holder_name,party_abbrev,party_nam
   says "Vacant since" that day. `vacancy_source_url` is the notice of the vacancy, and
   `by_election_on` the day of the by-election once it is gazetted. When that day has passed the app
   says that the result is not recorded yet, until the winner's row is imported.
+- **Why a term ended early (`end_reason`, optional, elected seats only):** `died`, `cabinet` (joined the
+  Cabinet), `other_seat` (won another seat), `resigned`, `court` (a court cancelled the election) or
+  `removed` (removed from office). Give it only where a report says so, and put that report in
+  `vacancy_source_url`. Leave it empty when no report gives the reason; the app then says only that the
+  seat fell vacant. The Timeline page shows it.
 - `confidence`: `high`, `medium` or `low`.
 - `unit_name_in_source` and `party_name_in_source`: copied from the source, for the
   reviewer. If the unit name doesn't loosely match the gazette name, you get a WARNING but
@@ -337,6 +342,9 @@ max-age=300` with an ETag). It sends no cookies. It returns:
 - `holders`: current terms only.
 - `vacancies`: elected seats whose last term has ended with nobody recorded after it:
   `{"seat", "level", "code", "since", "by_election_on", "source_url"}`.
+- `ended`: every term in an elected seat that ended since the general election, oldest first:
+  `{"seat", "level", "code", "name", "party", "ended_on", "source_url", "reason", "notice"}`. `reason` is
+  the row's `end_reason` and `notice` its `vacancy_source_url`; both are `null` where none is given.
 - Independents are counted under `IND`, which is added to `parties` when an independent
   holds a seat.
 - `totals`: has an entry for every seat type.

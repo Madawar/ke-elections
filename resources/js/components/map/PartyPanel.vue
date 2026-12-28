@@ -15,6 +15,7 @@ import type { PartyScope } from '@/lib/map/urls';
 import type { NominationsData } from '@/lib/nominations';
 import { partyProfile, scopeChoices } from '@/lib/party';
 import { type PartyRecords, otherParty } from '@/lib/partyRecord';
+import { scrollToTopOf } from '@/lib/scroll';
 import type { SeatsData } from '@/lib/seats';
 import type { UnitIndex } from '@/lib/units';
 
@@ -39,7 +40,7 @@ const emit = defineEmits<{
     scope: [scope: PartyScope];
     /** "Show on map": colour the map by this seat and highlight the party. */
     show: [seat: SeatKey];
-    /** "Share party card". */
+    /** "Share a picture". */
     share: [];
     /** "Its alliances": the Alliances page, with this party picked out. */
     alliances: [abbrev: string];
@@ -64,7 +65,7 @@ function openDispute(id: string) {
     );
     if (!el) return;
     el.open = true;
-    el.scrollIntoView({ block: 'start' });
+    scrollToTopOf(el);
     el.querySelector('summary')?.focus({ preventScroll: true });
 }
 const choices = computed(() =>
@@ -350,7 +351,7 @@ async function copyLink() {
                 class="mb-2 flex h-11 w-full items-center justify-center rounded-md bg-ink px-3 text-[15px] font-medium text-surface"
                 @click="emit('share')"
             >
-                Share party card
+                Share a picture
             </button>
             <button
                 type="button"

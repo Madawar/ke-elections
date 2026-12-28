@@ -10,8 +10,6 @@ import { ballotsCaption } from '@/lib/export/caption';
 import { fiveSeatsCardView } from '@/lib/export/fiveSeatsCard';
 import { leadersCardView, mcaMixLabel } from '@/lib/export/leadersCard';
 import { leadersLayout } from '@/lib/export/leadersLayout';
-import { cardSeats, mapLegend } from '@/lib/export/locator';
-import { locatorLayout, seatBlocks } from '@/lib/export/layout';
 import { numbersCardView, numbersNote } from '@/lib/export/numbersCard';
 import { viewLayout } from '@/lib/export/viewLayout';
 import { headlineFor, snapshotView } from '@/lib/export/viewState';
@@ -343,29 +341,6 @@ describe('the share cards', () => {
         expect(headlineFor(one)).toBe(
             'MCA seat in Kiamaiko: by-election result not recorded yet',
         );
-    });
-
-    it('say it on the unit card and in its map key', () => {
-        const rows = cardSeats(seats, ward);
-        for (const size of ['square', 'portrait', 'story'] as const) {
-            const layout = locatorLayout(size, rows.length);
-            const [block] = seatBlocks(layout, rows);
-            expect(flat(block.lines)).toContain(LINE);
-        }
-        const key = mapLegend(
-            seats,
-            index,
-            mathare,
-            seatColouring(seats, 'mca', {
-                noData: '#eeeeee',
-                faded: '#dddddd',
-            }),
-        )!;
-        expect(key.rows.at(-1)).toEqual({
-            label: 'Vacant',
-            colour: '#eeeeee',
-            count: 1,
-        });
     });
 
     it('call it vacant on the national cards, until the by-election has been held', () => {

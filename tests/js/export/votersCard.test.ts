@@ -6,7 +6,6 @@ import { votersCaption, xLength } from '@/lib/export/caption';
 import { type Box, type TextItem, footerBlock } from '@/lib/export/layout';
 import {
     captionOf,
-    dialogCopy,
     filenameOf,
     headlineOf,
     inTheme,
@@ -215,7 +214,6 @@ describe('the card in the share dialog', () => {
         expect(filenameOf(kenya, 'square')).toBe(
             'kenya-electoral-map-voters-kenya-square.png',
         );
-        expect(dialogCopy(nairobi).title).toBe('Share these numbers');
         expect(shareCards([null, nairobi])).toHaveLength(1);
         expect(
             mapSlotsOf('square', nairobi, {

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\LinkPicture;
 use App\Support\UnitDirectory;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -11,7 +12,7 @@ class MapController extends Controller
 {
     private const SITE = 'Kenya Electoral Map';
 
-    public function __construct(private UnitDirectory $units) {}
+    public function __construct(private UnitDirectory $units, private LinkPicture $pictures) {}
 
     public function home(Request $request): Response
     {
@@ -43,6 +44,8 @@ class MapController extends Controller
             'title' => sprintf('%s %s — %s', $unit['name'], ucfirst($level), self::SITE),
             'description' => $place.' Seats, office holders and 2027 nominations.',
             'url' => $this->canonicalUrl($request),
+            'image' => $this->pictures->urlForUnit($level, $unit['code']),
+            'image_alt' => sprintf('Who represents %s, and where it is in Kenya.', $unit['name']),
         ]);
     }
 

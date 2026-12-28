@@ -3,6 +3,7 @@ import { footerBlock, type TextItem } from '@/lib/export/layout';
 import { VIEW_SIZES, type ViewSize } from '@/lib/export/sizes';
 import { textWidth } from '@/lib/export/text';
 import {
+    balanced,
     type Box,
     HEADLINE_STRETCH,
     type ViewLayout,
@@ -392,6 +393,42 @@ describe('the leaders strip on MCA cards', () => {
         expect(other.sources).toEqual([
             'IEBC gazette notices',
             'parliament.go.ke',
+        ]);
+    });
+});
+
+describe('balanced', () => {
+    const lines = (...texts: string[]) =>
+        texts.map(
+            (text, i): TextItem => ({ x: 0, y: i * 40, size: 30, text, role: 'muted' }),
+        );
+    const words = (...texts: string[]) => balanced(lines(...texts), 800).map((l) => l.text);
+
+    it('shares two lines evenly when the last is a lone word', () => {
+        expect(words('Where UDA holds the most MP', 'seats')).toEqual([
+            'Where UDA holds',
+            'the most MP seats',
+        ]);
+    });
+
+    it('sends one word down in a longer text, so no short line is left in the middle', () => {
+        expect(
+            words(
+                'How many of the voters are 18 to 35 years old.',
+                'Darker means more young voters. This one is not',
+                'final.',
+            ),
+        ).toEqual([
+            'How many of the voters are 18 to 35 years old.',
+            'Darker means more young voters. This one is',
+            'not final.',
+        ]);
+    });
+
+    it('leaves lines alone that end in more than one word', () => {
+        expect(words('Every county is drawn the same', 'size here')).toEqual([
+            'Every county is drawn the same',
+            'size here',
         ]);
     });
 });

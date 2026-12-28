@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { canShareFiles, shareOrDownload } from '@/lib/export/share';
 
-const blob = () => new Blob(['png'], { type: 'image/png' });
+const picture = (filename: string) => ({
+    blob: new Blob(['png'], { type: 'image/png' }),
+    filename,
+});
 const nav = navigator as Navigator & {
     share?: unknown;
     canShare?: unknown;
@@ -33,8 +36,7 @@ describe('shareOrDownload', () => {
         nav.canShare = vi.fn(() => true);
 
         const result = await shareOrDownload(
-            blob(),
-            'kenya-electoral-map-ward-1448-square.png',
+            [picture('kenya-electoral-map-ward-1448-square.png')],
             'Ngei ward',
         );
 
@@ -56,11 +58,27 @@ describe('shareOrDownload', () => {
         nav.share = share;
         nav.canShare = vi.fn(() => true);
 
-        await shareOrDownload(blob(), 'view.png', 'MCA seats', 'Caption text');
+        await shareOrDownload([picture('view.png')], 'MCA seats', 'Caption text');
 
         const data = (share.mock.calls[0] as unknown[])[0] as ShareData;
         expect(data.text).toBe('Caption text');
         expect(data.files).toHaveLength(1);
+    });
+
+    it('shares a set of pictures together, in order, or downloads each', async () => {
+        const set = ['cover.png', 'leaders.png', 'mps.png'];
+        const share = vi.fn(async () => {});
+        nav.share = share;
+        nav.canShare = vi.fn(() => true);
+        await shareOrDownload(set.map(picture), 'Nairobi City');
+        const data = (share.mock.calls[0] as unknown[])[0] as ShareData;
+        expect(data.files!.map((f) => f.name)).toEqual(set);
+
+        nav.canShare = vi.fn(() => false);
+        expect(await shareOrDownload(set.map(picture), 'Nairobi City')).toBe(
+            'downloaded',
+        );
+        expect(clicked.map((a) => a.download)).toEqual(set);
     });
 
     it('downloads through an anchor when the device cannot share files', async () => {
@@ -68,8 +86,7 @@ describe('shareOrDownload', () => {
         nav.share = vi.fn();
 
         const result = await shareOrDownload(
-            blob(),
-            'kenya-electoral-map-ward-1448-square.png',
+            [picture('kenya-electoral-map-ward-1448-square.png')],
             'Ngei ward',
         );
 
@@ -83,7 +100,7 @@ describe('shareOrDownload', () => {
     });
 
     it('downloads when the Web Share API is missing', async () => {
-        const result = await shareOrDownload(blob(), 'a.png', 'A');
+        const result = await shareOrDownload([picture('a.png')], 'A');
         expect(result).toBe('downloaded');
         expect(clicked[0].download).toBe('a.png');
     });
@@ -93,7 +110,7 @@ describe('shareOrDownload', () => {
         nav.share = vi.fn(async () => {
             throw new DOMException('cancelled', 'AbortError');
         });
-        const result = await shareOrDownload(blob(), 'a.png', 'A');
+        const result = await shareOrDownload([picture('a.png')], 'A');
         expect(result).toBe('cancelled');
         expect(clicked).toHaveLength(0);
     });
@@ -103,7 +120,7 @@ describe('shareOrDownload', () => {
         nav.share = vi.fn(async () => {
             throw new DOMException('no', 'NotAllowedError');
         });
-        const result = await shareOrDownload(blob(), 'a.png', 'A');
+        const result = await shareOrDownload([picture('a.png')], 'A');
         expect(result).toBe('downloaded');
         expect(clicked).toHaveLength(1);
     });

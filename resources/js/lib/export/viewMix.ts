@@ -1,4 +1,4 @@
-// Layout of the seat mix on a "Share this view" card: the 100% stacked bar under the headline,
+// Layout of the seat mix on a "This map" card: the 100% stacked bar under the headline,
 // its legend, and the rows inside a focused unit (each constituency's mix of wards, or who holds
 // each seat). Like viewLayout, it places every box and line so the card only draws them.
 //

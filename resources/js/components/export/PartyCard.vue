@@ -2,9 +2,10 @@
 // The party card: a party's seats across Kenya, each as "n of N (p%)" over a bar in the party's
 // data colour, with a small map of where it holds MCA seats, the source, date and link. Drawn as
 // SVG at the card's pixel size, shown as the live preview and rasterised to PNG. Same look as the
-// "Share this view" card (ViewCard.vue): its strip, headline and footer.
+// "This map" card (ViewCard.vue): its strip, headline and footer.
 import { computed } from 'vue';
 import CardFooter from './CardFooter.vue';
+import CardGround from './CardGround.vue';
 import SampleWatermark from './SampleWatermark.vue';
 import { CARD_FONT_FAMILY } from '@/lib/export/fonts';
 import { formatAsOf } from '@/lib/export/format';
@@ -61,7 +62,7 @@ const asOfText = computed(() => formatAsOf(props.view.asOf));
             :font-family="CARD_FONT_FAMILY"
             style="font-variation-settings: 'wdth' 92"
         >
-            <rect :width="layout.w" :height="layout.h" :fill="theme.land" />
+            <CardGround :layout="layout" :theme="theme" />
 
             <!-- Ballot-lid strip: the six ballot colours -->
             <g data-strip>

@@ -54,7 +54,10 @@
             <meta property="og:title" content="{{ $meta['title'] }}">
             <meta property="og:description" content="{{ $meta['description'] }}">
             <meta property="og:url" content="{{ $meta['url'] }}">
-            <meta property="og:image" content="{{ rtrim(config('app.url'), '/') }}/images/og-default.png">
+            <meta property="og:image" content="{{ $meta['image'] ?? rtrim(config('app.url'), '/').'/images/og-default.png' }}">
+            <meta property="og:image:width" content="1200">
+            <meta property="og:image:height" content="630">
+            <meta property="og:image:alt" content="{{ isset($meta['image']) ? $meta['image_alt'] : 'A map of Kenya’s 47 counties.' }}">
             <meta name="twitter:card" content="summary_large_image">
             <link rel="canonical" href="{{ $meta['url'] }}">
         @endisset

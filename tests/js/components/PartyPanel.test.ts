@@ -179,7 +179,7 @@ describe('PartyPanel', () => {
         const w = mountParty('UDA');
         await w.get('[data-share-card]').trigger('click');
         expect(w.emitted('share')).toHaveLength(1);
-        expect(w.get('[data-share-card]').text()).toBe('Share party card');
+        expect(w.get('[data-share-card]').text()).toBe('Share a picture');
         expect(w.findAll('button').some((b) => b.text() === 'Copy link')).toBe(true);
     });
 

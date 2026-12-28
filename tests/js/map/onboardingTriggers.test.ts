@@ -183,11 +183,11 @@ describe('the contextual tips are triggered by what the person does', () => {
         document.body.innerHTML = '';
     });
 
-    it('points at Share this view the first time a place is picked, once ever', async () => {
+    it('points at Share a picture the first time a place is picked, once ever', async () => {
         const w = await mountPage('?seat=mp');
         w.findComponent(SearchBox).vm.$emit('pick', unitRow('county', 1));
         expect(await tipText()).toContain(
-            'Share this view makes an image of exactly this. Sources included.',
+            'Share a picture of exactly this. Sources included.',
         );
         expect(localStorage.getItem(tipKey('unit'))).toBe('1');
         // Closed, and a new session: the tip does not come back.

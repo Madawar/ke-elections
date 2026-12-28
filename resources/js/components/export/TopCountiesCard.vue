@@ -5,6 +5,7 @@
 // as the other share cards: their strip, headline and footer.
 import { computed } from 'vue';
 import CardFooter from './CardFooter.vue';
+import CardGround from './CardGround.vue';
 import SampleWatermark from './SampleWatermark.vue';
 import { CARD_FONT_FAMILY } from '@/lib/export/fonts';
 import { formatAsOf } from '@/lib/export/format';
@@ -59,7 +60,7 @@ const asOfText = computed(() => formatAsOf(props.view.asOf));
             :font-family="CARD_FONT_FAMILY"
             style="font-variation-settings: 'wdth' 92"
         >
-            <rect :width="layout.w" :height="layout.h" :fill="theme.land" />
+            <CardGround :layout="layout" :theme="theme" />
 
             <g data-strip>
                 <rect

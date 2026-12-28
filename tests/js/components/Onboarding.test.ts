@@ -265,7 +265,7 @@ describe('contextual tips', () => {
         expect(await api(w).showTip('unit')).toBe(true);
         await flushPromises();
         expect(text()).toContain(
-            'Share this view makes an image of exactly this. Sources included.',
+            'Share a picture of exactly this. Sources included.',
         );
         expect(button('Next')).toBeUndefined();
         await press('Got it');

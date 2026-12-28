@@ -507,7 +507,7 @@ describe('the seat chips and the legend share one colour mode', () => {
             expect(checked(w)).toEqual(['MCA']);
             await w
                 .findAll('button')
-                .find((b) => b.text() === 'Share this view')!
+                .find((b) => b.text() === 'Share a picture')!
                 .trigger('click');
             await flushPromises();
             const dialog = w.find('[data-share-seat]');

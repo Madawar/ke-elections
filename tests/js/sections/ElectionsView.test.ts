@@ -1,13 +1,14 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ElectionsView from '@/components/elections/ElectionsView.vue';
+import PlaceTrail from '@/components/places/PlaceTrail.vue';
 import type { MapLevel } from '@/lib/map/levels';
 import { EMPTY_SEATS } from '@/lib/seats';
 import { ELECTIONS, NOMINATIONS, PARTIES } from '../fixtures/elections';
 import { RECORDS } from '../fixtures/parties';
 import { realIndex as index } from '../fixtures/register';
 
-type Page = 'elections' | 'votes' | 'alliances';
+type Page = 'elections' | 'votes' | 'alliances' | 'timeline';
 const outlines = {
     width: 720,
     height: 908,
@@ -61,7 +62,7 @@ async function open(
 const words = (w: { text: () => string }) => w.text().replace(/\s+/g, ' ');
 
 describe('the Elections section', () => {
-    it('switches between its three pages, and links to the sources', async () => {
+    it('switches between its pages, and links to the sources', async () => {
         const w = await open('elections');
         await w.get('[data-elections-page="alliances"]').trigger('click');
         await w.get('[data-open-sources]').trigger('click');
@@ -211,6 +212,23 @@ describe('party alliances', () => {
         // Pressing the party again lets it go.
         await w.get('[data-node="now BBB"]').trigger('click');
         expect(w.find('[data-story]').exists()).toBe(false);
+    });
+    it('has the Timeline as its fourth page, without the trail of places', async () => {
+        const w = await open('timeline', null, { records: RECORDS });
+        expect(
+            w.findAll('[data-elections-page]').map((b) => b.text()),
+        ).toEqual(['2027', 'Past votes', 'Alliances', 'Timeline']);
+        expect(
+            w.get('[data-elections-page="timeline"]').attributes('aria-pressed'),
+        ).toBe('true');
+        expect(w.get('[data-timeline] h2').text()).toBe(
+            'From one election to the next',
+        );
+        expect(w.findComponent(PlaceTrail).exists()).toBe(false);
+        // The general election the list starts from, with the result's own source.
+        expect(words(w.get('[data-month="2022-08"]'))).toContain(
+            'General election',
+        );
     });
     it('marks an agreement that is announced but not registered', async () => {
         const w = await open('alliances');

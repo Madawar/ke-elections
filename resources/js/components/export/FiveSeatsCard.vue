@@ -5,6 +5,7 @@
 // Each map is its slot's image (`mapImages`, by seat), drawn by the share dialog.
 import { computed } from 'vue';
 import CardFooter from './CardFooter.vue';
+import CardGround from './CardGround.vue';
 import SampleWatermark from './SampleWatermark.vue';
 import type { FiveSeatsCardView } from '@/lib/export/fiveSeatsCard';
 import { fiveSeatsLayout } from '@/lib/export/fiveSeatsLayout';
@@ -60,7 +61,7 @@ const asOfText = computed(() => formatAsOf(props.view.asOf));
             :font-family="CARD_FONT_FAMILY"
             style="font-variation-settings: 'wdth' 92"
         >
-            <rect :width="layout.w" :height="layout.h" :fill="theme.land" />
+            <CardGround :layout="layout" :theme="theme" />
 
             <g data-strip>
                 <rect
