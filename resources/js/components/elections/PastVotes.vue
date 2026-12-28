@@ -33,7 +33,11 @@ const props = defineProps<{
     unit: Unit | null;
     records?: PartyRecords | null;
 }>();
-const emit = defineEmits<{ go: [unit: Unit | null] }>();
+const emit = defineEmits<{
+    go: [unit: Unit | null];
+    /** "Share a picture" of the election on screen, in the county the figures are for. */
+    share: [date: string, county: Unit | null];
+}>();
 
 /** The county the presidential figures are for: the place, or the one it is in. */
 const county = computed<Unit | null>(() => {
@@ -177,6 +181,14 @@ watch(choices, (c) => {
                 :name="countyName"
                 :records="records"
             />
+            <button
+                type="button"
+                data-share-result
+                class="mt-3 min-h-11 rounded-md border border-ink px-4 text-[15px] font-medium"
+                @click="emit('share', election.date, county)"
+            >
+                Share a picture
+            </button>
         </section>
 
         <ShareMaps

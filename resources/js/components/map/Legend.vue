@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The map legend box: its heading, the "Leaders here" strip, the rows (LegendRows.vue: a bar chart
-// with counts, a plain key without), and the source, "Show all" and "Share this view" under them.
+// with counts, a plain key without), and the source, "Show all" and "Share a picture" under them.
 // In the MCA view with MP outlines it has two lists: "MPs (outline)" and "MCAs (fill)".
 // On a phone the open box would cover the map it explains, so closed it is a strip instead: the
 // parties side by side, to read as a key and to press as a filter with the map still in view.
@@ -34,9 +34,9 @@ const props = defineProps<{
     strip?: boolean;
     /** Offer "See the full table": every place behind the map, in a sortable table. */
     table?: boolean;
-    /** Offer "Share this view" (any seat colouring). */
+    /** Offer "Share a picture" (any seat colouring). */
     shareable?: boolean;
-    /** Make "Share this view" stand out: parties are highlighted or a unit is focused. */
+    /** Make "Share a picture" stand out: parties are highlighted or a unit is focused. */
     shareEmphasis?: boolean;
     /** Who holds each seat that covers the focused unit: the "Leaders here" strip. */
     leaders?: LeaderRow[];
@@ -65,7 +65,7 @@ const emit = defineEmits<{
     toggleOutline: [key: string];
     /** "Show all": clear every highlight. */
     clear: [];
-    /** "Share this view": make a social image of the map as it is now. */
+    /** "Share a picture": make a social image of the map as it is now. */
     share: [];
     /** "See the full table". */
     table: [];
@@ -377,7 +377,7 @@ const sorted = computed(() =>
                 @party="(abbrev) => emit('party', abbrev)"
             />
         </div>
-        <!-- Outside the scrolling rows, so the source, "Show all" and "Share this view" stay in view when the legend is capped -->
+        <!-- Outside the scrolling rows, so the source, "Show all" and "Share a picture" stay in view when the legend is capped -->
         <div
             v-if="open && (filtered || note || shareable || table)"
             class="shrink-0 px-3 pb-2"
@@ -425,7 +425,7 @@ const sorted = computed(() =>
                     "
                     @click="emit('share')"
                 >
-                    Share this view
+                    Share a picture
                 </button>
             </div>
             <SourceNote v-if="noteParts" class="mt-1" :parts="noteParts" />

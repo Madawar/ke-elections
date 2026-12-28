@@ -142,9 +142,9 @@ describe('contextual tips', () => {
         vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
             throw new Error('blocked');
         });
-        expect(claimTip('share-dialog')).toBe(true);
+        expect(claimTip('locate')).toBe(true);
         state.tipShown = false;
-        expect(claimTip('share-dialog')).toBe(false);
+        expect(claimTip('locate')).toBe(false);
     });
 
     it('come back after "Show tips again"', () => {
@@ -162,16 +162,13 @@ describe('contextual tips', () => {
             reason: 'denied',
         } as const;
         expect(TIPS.unit.text(ctx)).toBe(
-            'Share this view makes an image of exactly this. Sources included.',
+            'Share a picture of exactly this. Sources included.',
         );
         expect(TIPS.party.text(ctx)).toBe(
             'Showing only UDA. Tap again or Show all to clear.',
         );
         expect(TIPS['muted-chip'].text(ctx)).toBe(
             'Governor, Senator and Woman Rep cover the whole county. Tap one to go back to Kisumu.',
-        );
-        expect(TIPS['share-dialog'].text(ctx)).toBe(
-            'Pick a size: square for feeds, story for TikTok and Reels, wide for X.',
         );
         expect(locateTipText('denied')).toBe(
             'Location is off for this site. You can still search for your ward.',

@@ -45,6 +45,30 @@ const first = () => el('[data-row]').textContent;
 const heading = (key: string) => el(`[data-sort="${key}"]`).closest('th')!;
 
 describe('TableDialog', () => {
+    it('downloads every row as it is filtered and sorted, not only the ones on screen', async () => {
+        const saved: { blob: Blob; name: string }[] = [];
+        const url = vi
+            .spyOn(URL, 'createObjectURL')
+            .mockImplementation((b) => {
+                saved.push({ blob: b as Blob, name: '' });
+                return 'blob:x';
+            });
+        const click = vi
+            .spyOn(HTMLAnchorElement.prototype, 'click')
+            .mockImplementation(function (this: HTMLAnchorElement) {
+                saved[saved.length - 1].name = this.download;
+            });
+        await open();
+        await press('[data-table-level="ward"]');
+        await press('[data-table-download]');
+        expect(saved[0].name).toBe('kenya-electoral-map-wards-kenya.csv');
+        const lines = (await saved[0].blob.text()).split('\r\n');
+        expect(lines[0]).toContain('IEBC code,Ward,Constituency,County,');
+        expect(lines.indexOf('')).toBe(1451);
+        url.mockRestore();
+        click.mockRestore();
+    });
+
     it('lists every place with its figures, most voters first, under the total', async () => {
         await open();
         expect(first()).toContain('Nairobi City');

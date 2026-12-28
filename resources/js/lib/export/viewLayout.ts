@@ -1,4 +1,4 @@
-// Layout for the "Share this view" card, one arrangement per size. Every block is a box in card
+// Layout for the "This map" card, one arrangement per size. Every block is a box in card
 // pixels and every line of text is placed here, so the card component (and the video, which
 // draws the same layout on a canvas) only draws what this returns, and tests can check that
 // nothing overlaps or runs off the card.
@@ -7,6 +7,7 @@
 // shown: Kenya (taller than wide) sits beside the chart, a wide county sits above it. Stories
 // stack map, callouts and chart; X puts the map on the left and the words on the right.
 import { ATTRIBUTION, SEAT_COLOURS } from '@/lib/map/theme';
+import { formatAsOf } from './format';
 import type { Box, FooterFonts, TextItem } from './layout';
 import { footerBlock } from './layout';
 import { type LeadersStripLayout, leadersStrip } from './leadersStrip';
@@ -397,8 +398,8 @@ function fitHeadline(
 }
 
 /**
- * The headline's last two lines broken where they are most even, when the last is a lone word
- * ("Where UDA holds the most MP" / "seats"): the same words, size and number of lines.
+ * A title's last two lines broken again when the last is a lone word ("Where UDA holds the most
+ * MP" / "seats"): the same words, size and number of lines.
  */
 export function balanced(lines: TextItem[], w: number): TextItem[] {
     if (
@@ -410,14 +411,21 @@ export function balanced(lines: TextItem[], w: number): TextItem[] {
     const [a, b] = lines.slice(-2);
     const words = `${a.text} ${b.text}`.split(' ');
     const width = (t: string) => textWidth(t, a.size, true);
+    // Two lines share their words evenly. In a longer text that would leave a short line in the
+    // middle, so there only one more word goes down to join the last.
+    const paragraph = lines.length > 2;
     let best: [string, string] | null = null;
-    for (let k = 1; k < words.length; k++) {
+    for (let k = 1; k < words.length - (paragraph ? 1 : 0); k++) {
         const pair: [string, string] = [
             words.slice(0, k).join(' '),
             words.slice(k).join(' '),
         ];
         if (pair.some((t) => width(t) > w)) continue;
-        if (!best || Math.max(...pair.map(width)) < Math.max(...best.map(width)))
+        if (
+            !best ||
+            paragraph ||
+            Math.max(...pair.map(width)) < Math.max(...best.map(width))
+        )
             best = pair;
     }
     if (!best) return lines;
@@ -519,7 +527,8 @@ export function footerHeight(
 ): number {
     const { bottom } = footerBlock(box(0, 0, w, 0), fonts, {
         source: view.source,
-        asOf: view.asOf,
+        // As printed ("16 July 2026"): longer than the date it is made from, so it may wrap.
+        asOf: formatAsOf(view.asOf),
         attribution,
         url,
     });

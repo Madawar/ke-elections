@@ -1,4 +1,4 @@
-// The map image on a "Share this view" card: the same seat colouring, highlight, focus and
+// The map image on a "This map" card: the same seat colouring, highlight, focus and
 // surroundings as on screen (seatColouring, focusFilters through unitStyle), drawn off-screen at
 // the card's map box size with the card's own background so the map sits on the card. Seat
 // colours are drawn solid, so the map matches the card's bars.

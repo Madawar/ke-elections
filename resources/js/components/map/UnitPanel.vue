@@ -41,15 +41,13 @@ const props = defineProps<{
     highlightSeat?: string;
     /** Whether the rest of the map stays faintly in view around the focused unit. */
     showSurroundings?: boolean;
-    /** A seat colouring is on, so the map itself can be shared ("Share this view"). */
-    canShareView?: boolean;
 }>();
 const emit = defineEmits<{
     go: [unit: Unit];
     /** A party's name was pressed: open its profile (the abbreviation). */
     party: [abbrev: string];
+    /** "Share a picture": the cards there are about this place. */
     share: [];
-    shareView: [];
     /** "Share leaders" beside "Who represents": the unit's leaders card. */
     shareLeaders: [];
     /** "See the charts": the Numbers section for this unit. */
@@ -408,23 +406,15 @@ const sourceHost = (url: string) => {
                     />
                 </span>
             </button>
-            <button
-                v-if="canShareView"
-                type="button"
-                data-share-view
-                data-onboarding="share-view"
-                class="mb-2 flex h-11 w-full items-center justify-center rounded-md bg-ink px-3 text-[15px] font-medium text-surface"
-                @click="emit('shareView')"
-            >
-                Share this view
-            </button>
             <div class="flex gap-2">
                 <button
                     type="button"
-                    class="flex h-11 flex-1 items-center justify-center rounded-md border border-hairline bg-surface px-3 text-[15px]"
+                    data-share-view
+                    data-onboarding="share-view"
+                    class="flex h-11 flex-[2] items-center justify-center rounded-md bg-ink px-3 text-[15px] font-medium text-surface"
                     @click="emit('share')"
                 >
-                    Share image
+                    Share a picture
                 </button>
                 <button
                     type="button"

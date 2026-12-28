@@ -12,7 +12,6 @@ import {
 } from '@/lib/export/numbersCard';
 import { type NumbersLayout, numbersLayout } from '@/lib/export/numbersLayout';
 import {
-    dialogCopy,
     filenameOf,
     headlineEditable,
     headlineWording,
@@ -609,11 +608,6 @@ describe('sharing "By the numbers"', () => {
         expect(headlineWording(numbers).hint).toBe(
             'Keep it to the numbers, so the image stays neutral.',
         );
-        expect(dialogCopy(numbers)).toEqual({
-            title: 'Share by the numbers',
-            description:
-                'Every elected seat below the President and who holds them now, sized for Instagram or stories.',
-        });
         expect(filenameOf(numbers, 'story')).toBe(
             'kenya-electoral-map-numbers-story.png',
         );

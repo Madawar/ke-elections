@@ -223,7 +223,8 @@ const RULING_2013 = `${COURT}/07/Raila-Odinga-Vs-IEBC-3-Others-SC-Presidential-E
 const RULING_AUG_2017 = `${COURT}/06/Raila-Amolo-Odinga-v-Independent-Electoral-and-Boundaries-Commission-Supreme-Court-Election-Petition-No.-1-of-2017-Determination-of-Petition-Without-Reasons-1st-September-2017-1.pdf`;
 const RULING_OCT_2017 = `${COURT}/06/Harun-Mwau-vs-IEBC-and-3-others-SC-Presidential-Petition-no.-2-of-2017Determination-of-petition-without-reasons-20th-November-2017.pdf`;
 const REASONS_OCT_2017 = `${COURT}/07/Hon.-John-Harun-Mwau-vs-Independent-Electoral-and-Boundaries-Commission-2-Others-SC-Petition-No.-2-and-4-of-2017-11th-December-2017-Judgment-.pdf`;
-const RULING_2022 = `${COURT}/07/Raila-Odinga-Martha-Karua-v-William-Ruto-IEBC-SC-Presidential-Election-Petition-No.-E005-of-2022-Consolidated-with-E001–E004-E007-E008-Judgment-5-September-2022-Concurral.pdf`;
+/** The Supreme Court's judgment of 5 September 2022 (the Timeline cites it too). */
+export const RULING_2022 = `${COURT}/07/Raila-Odinga-Martha-Karua-v-William-Ruto-IEBC-SC-Presidential-Election-Petition-No.-E005-of-2022-Consolidated-with-E001–E004-E007-E008-Judgment-5-September-2022-Concurral.pdf`;
 
 /** What the Supreme Court decided about each result, and anything else needed to read it. */
 const NOTES: Record<string, { text: Part[]; county?: number }[]> = {

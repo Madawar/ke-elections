@@ -46,7 +46,7 @@ const props = defineProps<{
     contests: readonly Contest[];
     unit: Unit | null;
 }>();
-const emit = defineEmits<{ handbook: []; places: [] }>();
+const emit = defineEmits<{ handbook: []; places: []; share: [] }>();
 
 const today = ref(todayInKenya());
 onActivated(() => (today.value = todayInKenya()));
@@ -271,6 +271,15 @@ const checked = computed(() => formatAsOf(props.nominations?.checked_on));
                     }}
                 </button>
             </div>
+            <button
+                v-if="nominations"
+                type="button"
+                data-share-race
+                class="mt-3 min-h-11 rounded-md border border-ink px-4 text-[15px] font-medium"
+                @click="emit('share')"
+            >
+                Share a picture
+            </button>
         </section>
 
         <section data-chart="ladder">

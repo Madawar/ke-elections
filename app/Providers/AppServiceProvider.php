@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Support\LinkPictureDrawing;
 use App\Support\UnitDirectory;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Date;
@@ -17,6 +18,7 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->singleton(UnitDirectory::class, fn () => new UnitDirectory(public_path('boundaries/units.json')));
+        $this->app->singleton(LinkPictureDrawing::class, fn () => new LinkPictureDrawing(resource_path('fonts/archivo'), public_path('boundaries/county-outlines.json')));
     }
 
     /**

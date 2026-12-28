@@ -144,7 +144,7 @@ async function settle() {
 }
 const download = () =>
     [...document.querySelectorAll('button')].find(
-        (b) => b.textContent?.trim() === 'Download PNG',
+        (b) => b.textContent?.trim() === 'Save picture',
     )!;
 const cardOption = (value: string) =>
     document.querySelector<HTMLInputElement>(

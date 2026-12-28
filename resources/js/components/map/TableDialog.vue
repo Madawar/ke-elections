@@ -17,6 +17,8 @@ import { computed, nextTick, ref, shallowRef, watch } from 'vue';
 import FilterBar from '@/components/filters/FilterBar.vue';
 import SourceNote from '@/components/sources/SourceNote.vue';
 import { useBackCloses } from '@/composables/useBackCloses';
+import { siteUrl } from '@/lib/export/format';
+import { downloadBlob } from '@/lib/export/share';
 import { SEAT_LABEL } from '@/lib/legend';
 import type { ColourKey } from '@/lib/map/colouring';
 import type { MapLevel } from '@/lib/map/levels';
@@ -43,6 +45,7 @@ import {
     tableRows,
     totalsFor,
 } from '@/lib/table';
+import { tableCsv, tableFilename } from '@/lib/tableFile';
 import type { Unit, UnitIndex } from '@/lib/units';
 import { vacancyShort } from '@/lib/vacancy';
 
@@ -215,6 +218,23 @@ const notes = computed<Part[][]>(() => {
             : []),
     ];
 });
+/** Every row of the table as it is now, not only the ones scrolled to. */
+function download() {
+    const { level } = filter.value;
+    const csv = tableCsv({
+        index: props.index,
+        level,
+        seats: props.start.seats,
+        measures: measures.value,
+        rows: result.value.rows,
+        notes: notes.value,
+        site: siteUrl(),
+    });
+    downloadBlob(
+        new Blob([csv], { type: 'text/csv;charset=utf-8' }),
+        tableFilename(LEVEL_PLURAL[level], areaName.value, props.start.seats),
+    );
+}
 function pick(unit: Unit) {
     open.value = false;
     emit('pick', unit);
@@ -301,13 +321,26 @@ function pick(unit: Unit) {
                         :count="result.rows.length"
                     />
                 </div>
-                <p
-                    class="px-4 py-1.5 text-[14px] text-muted-ink"
-                    aria-live="polite"
-                    data-table-count
-                >
-                    {{ count }}. Sorted by {{ orderSaid }}.
-                </p>
+                <div class="flex items-center gap-3 px-4">
+                    <p
+                        class="min-w-0 flex-1 py-1.5 text-[14px] text-muted-ink"
+                        aria-live="polite"
+                        data-table-count
+                    >
+                        {{ count }}. Sorted by {{ orderSaid }}.
+                    </p>
+                    <button
+                        v-if="result.rows.length"
+                        type="button"
+                        data-table-download
+                        aria-label="Download this table as a spreadsheet file (CSV)"
+                        title="A spreadsheet file (CSV)"
+                        class="min-h-11 shrink-0 text-[14px] underline underline-offset-4"
+                        @click="download"
+                    >
+                        Download
+                    </button>
+                </div>
 
                 <div
                     ref="scroller"

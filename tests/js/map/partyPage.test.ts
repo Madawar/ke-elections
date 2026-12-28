@@ -371,7 +371,7 @@ describe('the party card', () => {
         await flushPromises();
         await w.get('[data-share-card]').trigger('click');
         await flushPromises();
-        expect(document.body.textContent).toContain('Share party card');
+        expect(document.body.textContent).toContain('Share a picture');
     });
 
     const cardChoices = () =>
@@ -412,7 +412,7 @@ describe('the party card', () => {
         await flushPromises();
         await w.get('[data-share-card]').trigger('click');
         await flushPromises();
-        expect(document.body.textContent).toContain('Share party card');
+        expect(document.body.textContent).toContain('Share a picture');
         expect(cardChoices()).toEqual([]);
         w.unmount();
         document.body.innerHTML = '';
@@ -437,7 +437,7 @@ describe('the party card', () => {
         await flushPromises();
         await d.get('[data-share-card]').trigger('click');
         await flushPromises();
-        expect(document.body.textContent).toContain('Share party card');
+        expect(document.body.textContent).toContain('Share a picture');
         expect(cardChoices()).toEqual([]);
     });
 });

@@ -11,7 +11,6 @@ import {
     type ShareableView,
     aspectOf,
     captionOf,
-    dialogCopy,
     filenameOf,
     headlineEditable,
     headlineWording,
@@ -145,9 +144,6 @@ describe('the card registry, for the kinds that came before it', () => {
     });
 
     it('keeps the dialog copy and the file names', () => {
-        expect(dialogCopy(seatView).title).toBe('Share this view');
-        expect(dialogCopy(party).title).toBe('Share party card');
-        expect(dialogCopy(county).title).toBe('Share leaders card');
         for (const v of [seatView, countyView, party, county, constituency])
             for (const size of SIZES)
                 expect(filenameOf(v, size)).toBe(viewFilename(v, size));
@@ -182,7 +178,7 @@ describe('shareCards: the "Card" choice', () => {
                 c.label,
             ]),
         ).toEqual([
-            ['view', 'This view'],
+            ['view', 'This map'],
             ['leaders', 'County leaders'],
         ]);
         expect(shareCards([constituency])[0].label).toBe('Leaders');

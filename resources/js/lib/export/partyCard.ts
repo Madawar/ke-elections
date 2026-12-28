@@ -1,5 +1,5 @@
 // The party card: a party's seats across Kenya as a social image, in the same four sizes and the
-// same look as "Share this view". It is a second kind of card (`kind: 'partyCard'`) next to the
+// same look as "This map". It is a second kind of card (`kind: 'partyCard'`) next to the
 // seat view (`kind: 'party'` in viewState.ts); the numbers are the party profile's, so the card,
 // the profile and the legend always agree.
 import {
@@ -138,4 +138,4 @@ export const partyScopeLine = (
 
 /** The line under the card's map: what the highlighted wards are. The same for any scope. */
 export const partyMapCaption = (card: Pick<PartyCardView, 'abbrev'>): string =>
-    `Wards with a ${card.abbrev} MCA`;
+    `Wards with an MCA from ${card.abbrev}`;

@@ -1,4 +1,4 @@
-// "Share this view": a snapshot of what the map shows (seat colouring, highlighted parties,
+// "This map": a snapshot of what the map shows (seat colouring, highlighted parties,
 // focused unit, surroundings, theme) and everything the card, the caption and the deep link say
 // about it. The rows come from the on-screen legend (buildLegend), so the numbers match it.
 //

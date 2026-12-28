@@ -8,7 +8,7 @@
 
 export const TOUR_KEY = 'kem.onboarded.v1';
 
-export type TipId = 'unit' | 'party' | 'muted-chip' | 'locate' | 'share-dialog';
+export type TipId = 'unit' | 'party' | 'muted-chip' | 'locate';
 export const tipKey = (id: TipId) => `kem.tip.${id}`;
 
 // ---- flags ------------------------------------------------------------------------------
@@ -89,7 +89,6 @@ const TIP_IDS: TipId[] = [
     'party',
     'muted-chip',
     'locate',
-    'share-dialog',
 ];
 /** "Show tips again": every tip may show once more (one per session, after the tour). */
 export function clearTips() {
@@ -179,7 +178,7 @@ export const TOUR_STEPS: TourStep[] = [
         text: 'Share what you see as an image for WhatsApp, Instagram, TikTok or X.',
         fallback: {
             anchors: ['seat-chips'],
-            text: 'Colour the map, then Share this view makes an image for WhatsApp, Instagram, TikTok or X.',
+            text: 'Colour the map, then share a picture of it on WhatsApp, Instagram, TikTok or X.',
         },
     },
 ];
@@ -212,7 +211,7 @@ export const TIPS: Record<TipId, Tip> = {
         anchors: ['share-view'],
         sides: ['below', 'above', 'left'],
         text: () =>
-            'Share this view makes an image of exactly this. Sources included.',
+            'Share a picture of exactly this. Sources included.',
     },
     party: {
         // "Show all" is what the tip is about; it sits under the rows, so the highlighted row stays clear.
@@ -231,13 +230,6 @@ export const TIPS: Record<TipId, Tip> = {
         anchors: ['locate'],
         sides: ['left', 'above'],
         text: ({ reason }) => locateTipText(reason ?? 'failed'),
-    },
-    'share-dialog': {
-        // Shown inside the dialog itself (see ShareViewDialog), not as a popover.
-        anchors: [],
-        sides: [],
-        text: () =>
-            'Pick a size: square for feeds, story for TikTok and Reels, wide for X.',
     },
 };
 
