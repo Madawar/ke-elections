@@ -27,7 +27,12 @@ describe('a page under a section', () => {
         expect(isStep('handbook')).toBe(false);
     });
     it('switches between the Elections pages without a step back for each', () => {
-        for (const page of ['elections', 'votes', 'alliances'] as const) {
+        for (const page of [
+            'elections',
+            'votes',
+            'alliances',
+            'timeline',
+        ] as const) {
             expect(tabPageFrom(`/county/47?view=${page}`)).toBe(page);
             expect(tabOf(page)).toBe('elections');
             expect(isStep(page)).toBe(false);

@@ -918,7 +918,8 @@ const BY_PLACE: readonly View[] = ['numbers', 'elections', 'votes'];
 const electionsPage = computed(() =>
     tab.value === 'elections' ||
     tab.value === 'votes' ||
-    tab.value === 'alliances'
+    tab.value === 'alliances' ||
+    tab.value === 'timeline'
         ? tab.value
         : null,
 );
@@ -1926,6 +1927,7 @@ const showView = (v: typeof view.value) => {
                     :follow="followParty"
                     @page="onTab"
                     @go="pickInNumbers"
+                    @place="(u) => selectUnit(u)"
                     @places="onTab('places')"
                     @share="openShare"
                 />

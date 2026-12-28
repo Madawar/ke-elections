@@ -1,9 +1,10 @@
 <script setup lang="ts">
 // The Elections section: the coming election, how Kenya voted before, and how the parties have
-// grouped and regrouped. Three pages with addresses of their own, switched at the top. Its data is
-// fetched the first time the section is opened.
+// grouped and regrouped, and what has happened since the last one. Four pages with addresses of
+// their own, switched at the top. Its data is fetched the first time the section is opened.
 import { computed, onMounted, ref, shallowRef } from 'vue';
 import PlaceTrail from '@/components/places/PlaceTrail.vue';
+import TimelineView from '@/components/timeline/TimelineView.vue';
 import {
     type CountyOutlines,
     type ElectionsData,
@@ -23,7 +24,7 @@ import PartyAlliances from './PartyAlliances.vue';
 import PastVotes from './PastVotes.vue';
 
 const props = defineProps<{
-    page: 'elections' | 'votes' | 'alliances';
+    page: 'elections' | 'votes' | 'alliances' | 'timeline';
     index: UnitIndex;
     seats: SeatsData;
     theme: ThemeName;
@@ -38,6 +39,8 @@ const props = defineProps<{
 const emit = defineEmits<{
     page: [page: TabPage];
     go: [unit: Unit | null];
+    /** A place named in the Timeline: open it on the map. */
+    place: [unit: Unit];
     places: [];
     /** "Share a picture": the cards, and the key of the one to open on. */
     share: [cards: ShareCard[], start?: string];
@@ -101,6 +104,7 @@ const PAGES = [
     { page: 'elections', label: '2027' },
     { page: 'votes', label: 'Past votes' },
     { page: 'alliances', label: 'Alliances' },
+    { page: 'timeline', label: 'Timeline' },
 ] as const;
 const ready = computed(
     () => elections.value !== null && elections.value.presidential.length > 0,
@@ -110,7 +114,7 @@ const ready = computed(
 <template>
     <div class="text-ink">
         <div
-            class="mb-4 grid grid-cols-3 rounded-md border border-ink p-0.5"
+            class="mb-4 grid grid-cols-4 rounded-md border border-ink p-0.5"
             role="group"
             aria-label="Elections"
         >
@@ -120,7 +124,7 @@ const ready = computed(
                 type="button"
                 :data-elections-page="p.page"
                 :aria-pressed="page === p.page"
-                class="min-h-11 rounded-[4px] px-1 text-[14px]"
+                class="min-h-11 rounded-[4px] px-0.5 text-[13px] leading-tight min-[360px]:text-[14px]"
                 :class="
                     page === p.page ? 'bg-ink font-medium text-surface' : ''
                 "
@@ -130,7 +134,7 @@ const ready = computed(
             </button>
         </div>
         <PlaceTrail
-            v-if="page !== 'alliances'"
+            v-if="page !== 'alliances' && page !== 'timeline'"
             :index="index"
             :unit="unit"
             @go="(u) => emit('go', u)"
@@ -160,6 +164,16 @@ const ready = computed(
                 :unit="unit"
                 @go="(u) => emit('go', u)"
                 @share="shareResult"
+            />
+            <TimelineView
+                v-else-if="page === 'timeline'"
+                :index="index"
+                :seats="seats"
+                :elections="elections"
+                :records="records ?? null"
+                :nominations="nominations"
+                @page="(p) => emit('page', p)"
+                @place="(u) => emit('place', u)"
             />
             <PartyAlliances
                 v-else

@@ -31,6 +31,7 @@ const PAGES = {
     elections: { tab: 'elections', title: 'The 2027 election' },
     votes: { tab: 'elections', title: 'Past votes' },
     alliances: { tab: 'elections', title: 'Party alliances' },
+    timeline: { tab: 'elections', title: 'Timeline' },
     numbers: { tab: 'numbers', title: 'Numbers' },
     handbook: { tab: 'handbook', title: 'Handbook' },
     sources: { tab: 'handbook', title: 'Sources', step: true },
