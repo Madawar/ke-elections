@@ -133,6 +133,8 @@ test('a seat whose last term ended is vacant until somebody follows', function (
                 'party' => 'SPB',
                 'ended_on' => '2024-02-01',
                 'source_url' => 'https://example.org/gazette/2022/9956',
+                'reason' => null,
+                'notice' => 'https://example.org/gazette/2024/1',
             ],
             [
                 'seat' => 'mca',
@@ -142,6 +144,8 @@ test('a seat whose last term ended is vacant until somebody follows', function (
                 'party' => 'SPA',
                 'ended_on' => '2026-08-06',
                 'source_url' => 'https://example.org/gazette/2024/2',
+                'reason' => null,
+                'notice' => 'https://example.org/gazette/2026/18639',
             ],
         ]);
 

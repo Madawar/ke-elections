@@ -19,10 +19,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $basis
  * @property CarbonImmutable $started_on
  * @property CarbonImmutable|null $ended_on
+ * @property string|null $end_reason why the term ended early, where a report says so (HoldersImporter::END_REASONS)
  * @property CarbonImmutable|null $by_election_on when the seat this term left vacant is voted for
  * @property string $confidence
  * @property string $source_url
- * @property string|null $vacancy_source_url the notice that the seat is vacant
+ * @property string|null $vacancy_source_url the notice that the seat is vacant, or the report of why the term ended
  * @property string|null $notes
  * @property int|null $import_batch_id
  * @property-read Party|null $party

@@ -123,10 +123,11 @@ class SeatsController
 
     /**
      * The terms in elected seats that ended before the next general election, oldest first: who held
-     * the seat, for which party, and when they left it. The seat's holder now is in `holders`.
+     * the seat, for which party, when they left it and, where a report says so, why (`reason`, with
+     * the report in `notice`). The seat's holder now is in `holders`.
      *
      * @param  array<int, string>  $abbrevById
-     * @return list<array{seat:string,level:string,code:int,name:string,party:string,ended_on:string,source_url:string|null}>
+     * @return list<array{seat:string,level:string,code:int,name:string,party:string,ended_on:string,source_url:string|null,reason:string|null,notice:string|null}>
      */
     private function ended(array $abbrevById): array
     {
@@ -144,6 +145,8 @@ class SeatsController
                 'party' => $h->party_id === null ? Party::INDEPENDENT : $abbrevById[$h->party_id],
                 'ended_on' => $h->ended_on->format('Y-m-d'),
                 'source_url' => $h->source_url,
+                'reason' => $h->end_reason,
+                'notice' => $h->vacancy_source_url,
             ])->values()->all();
     }
 

@@ -23,6 +23,12 @@ class HoldersImporter extends Importer
      */
     public const NOMINATED_CAPS = ['nominated_mp' => 12, 'nominated_senator' => 20];
 
+    /**
+     * Why a term ended before the next general election: the holder died, joined the Cabinet, won
+     * another seat, resigned or was removed from office, or a court cancelled the election.
+     */
+    public const END_REASONS = ['died', 'cabinet', 'other_seat', 'resigned', 'court', 'removed'];
+
     public function kind(): string
     {
         return 'holders';
@@ -34,10 +40,13 @@ class HoldersImporter extends Importer
             'party_name_in_source', 'basis', 'started_on', 'ended_on', 'confidence', 'source_url', 'notes'];
     }
 
-    /** Only for a term that ended with nobody after it: when the by-election is, and the notice. */
+    /**
+     * Only for a term that ended early: when the by-election is, the notice of the vacancy or the
+     * report of how the term ended, and why it ended.
+     */
     public function optionalHeaders(): array
     {
-        return ['by_election_on', 'vacancy_source_url'];
+        return ['by_election_on', 'vacancy_source_url', 'end_reason'];
     }
 
     protected function prepare(CsvFile $csv, ImportReport $report): array
@@ -89,6 +98,7 @@ class HoldersImporter extends Importer
 
             $sourceUrl = $this->checkUrl($line, $row['source_url'], $report);
             [$byElectionOn, $vacancyUrl] = $this->checkVacancy($line, $row, $seat, $endedOn, $report);
+            $endReason = $this->checkEndReason($line, $row, $seat, $report);
 
             if ($seat !== null && $unit !== null && $name !== '' && $startedOn !== null) {
                 $key = self::key($seat->value, $unit[0], $unit[1], $name, $startedOn);
@@ -116,6 +126,7 @@ class HoldersImporter extends Importer
                     'basis' => $basis,
                     'started_on' => $startedOn,
                     'ended_on' => $endedOn,
+                    'end_reason' => $endReason,
                     'by_election_on' => $byElectionOn,
                     'confidence' => $confidence,
                     'source_url' => $sourceUrl,
@@ -129,6 +140,31 @@ class HoldersImporter extends Importer
         $this->checkNominatedCaps($prepared, $report);
 
         return $prepared;
+    }
+
+    /**
+     * Why the term ended early: one of END_REASONS, for an elected seat whose term has ended, with
+     * the report that says so. Empty when no report gives the reason.
+     *
+     * @param  array<string,string>  $row
+     */
+    private function checkEndReason(int $line, array $row, ?Seat $seat, ImportReport $report): ?string
+    {
+        $reason = strtolower($row['end_reason'] ?? '');
+        if ($reason === '') {
+            return null;
+        }
+        if (! in_array($reason, self::END_REASONS, true)) {
+            $report->error($line, "end_reason: '{$row['end_reason']}' is not one of ".implode(', ', self::END_REASONS));
+        } elseif ($seat?->isNominated()) {
+            $report->error($line, 'end_reason: is recorded for elected seats only');
+        } elseif ($row['ended_on'] === '') {
+            $report->error($line, 'end_reason: set ended_on first; the term has not ended');
+        } elseif (($row['vacancy_source_url'] ?? '') === '') {
+            $report->error($line, 'end_reason: give the report that says so in vacancy_source_url');
+        }
+
+        return $reason;
     }
 
     /**
