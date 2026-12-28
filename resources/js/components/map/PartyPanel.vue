@@ -15,6 +15,7 @@ import type { PartyScope } from '@/lib/map/urls';
 import type { NominationsData } from '@/lib/nominations';
 import { partyProfile, scopeChoices } from '@/lib/party';
 import { type PartyRecords, otherParty } from '@/lib/partyRecord';
+import { scrollToTopOf } from '@/lib/scroll';
 import type { SeatsData } from '@/lib/seats';
 import type { UnitIndex } from '@/lib/units';
 
@@ -64,7 +65,7 @@ function openDispute(id: string) {
     );
     if (!el) return;
     el.open = true;
-    el.scrollIntoView({ block: 'start' });
+    scrollToTopOf(el);
     el.querySelector('summary')?.focus({ preventScroll: true });
 }
 const choices = computed(() =>
