@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.9.0, 28 December 2026
 
 ### Timeline, from one election to the next
 - **A fourth page in Elections:** everything on record since the 2022 general election, in the order it
