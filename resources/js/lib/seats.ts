@@ -46,6 +46,15 @@ export interface Holder {
     confidence?: string;
 }
 
+/** Why a term ended early, where a report says so (docs/data-import.md, `end_reason`). */
+export type EndReason =
+    | 'died'
+    | 'cabinet'
+    | 'other_seat'
+    | 'resigned'
+    | 'court'
+    | 'removed';
+
 /** A term in an elected seat that ended before the next general election. */
 export interface EndedTerm {
     seat: SeatKey;
@@ -56,6 +65,9 @@ export interface EndedTerm {
     party: string;
     ended_on: string;
     source_url: string | null;
+    reason?: EndReason | null;
+    /** The notice of the vacancy, or the report of how the term ended. */
+    notice?: string | null;
 }
 
 export interface SeatsData {

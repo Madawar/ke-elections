@@ -99,6 +99,39 @@ export const KEY_DATES: readonly KeyDate[] = [
 /** Said under the dates: a ruling that people have heard of, and the day that stands. */
 export const ELECTION_DAY_NOTE =
     'The High Court in Malindi said on 7 August 2026 that the election was due that month, and suspended its order until after the next general election. IEBC set 10 August 2027 in the Gazette on 20 August.';
+const GAZETTE_ELECTION_DAY: Source = {
+    title: 'Kenya Gazette, 20 August 2026',
+    where: 'notices 13497 to 13503',
+    url: TIMETABLE,
+};
+const RULING_REPORT: Source = {
+    title: 'Citizen Digital, 7 August 2026',
+    where: 'the High Court’s ruling',
+    url: 'https://citizen.digital/article/confusion-after-court-rules-kenyas-general-election-should-be-held-next-tuesday-n387883',
+};
+/** The two steps that ELECTION_DAY_NOTE tells of, each with its own source (the Timeline lists them). */
+export const ELECTION_DAY_STEPS: readonly {
+    on: string;
+    court: boolean;
+    title: string;
+    detail: string;
+    source: Source;
+}[] = [
+    {
+        on: '2026-08-07',
+        court: true,
+        title: 'High Court in Malindi: the date of the general election',
+        detail: 'The court said the election was due in August 2026, and suspended its order until after the next general election.',
+        source: RULING_REPORT,
+    },
+    {
+        on: '2026-08-20',
+        court: false,
+        title: 'IEBC sets 10 August 2027 as election day',
+        detail: 'In the Kenya Gazette, notices 13497 to 13503.',
+        source: GAZETTE_ELECTION_DAY,
+    },
+];
 export const KEY_DATE_SOURCES: readonly Source[] = [
     {
         title: 'IEBC press release, 15 December 2026',
@@ -121,16 +154,8 @@ export const KEY_DATE_SOURCES: readonly Source[] = [
         url: 'https://www.iebc.or.ke/uploads/resources/tpFfOlBLRh.pdf',
     },
     act('section 5'),
-    {
-        title: 'Kenya Gazette, 20 August 2026',
-        where: 'notices 13497 to 13503',
-        url: TIMETABLE,
-    },
-    {
-        title: 'Citizen Digital, 7 August 2026',
-        where: 'the High Court’s ruling',
-        url: 'https://citizen.digital/article/confusion-after-court-rules-kenyas-general-election-should-be-held-next-tuesday-n387883',
-    },
+    GAZETTE_ELECTION_DAY,
+    RULING_REPORT,
 ];
 
 /** Whole days from one date to another (both YYYY-MM-DD), whatever the clocks do in between. */
